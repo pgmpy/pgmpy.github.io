@@ -893,8 +893,9 @@
 <span class="sd">  - ``"bool"``: ``True`` or ``False``.</span>
 <span class="sd">  - ``"str"``: Any string.</span>
 <span class="sd">  - ``("str", choices)``: Any element of ``choices``. ``None`` is valid only if it is in ``choices``.</span>
-<span class="sd">  - ``("list", choices)``: A list whose elements are all in ``choices``. The choices can be classes, e.g. graph</span>
-<span class="sd">    classes from :mod:`pgmpy.base`.</span>
+<span class="sd">  - ``("list", choices)``: A list whose elements are all in ``choices``.</span>
+
+<span class="sd">  The choices can be classes, e.g. graph classes from :mod:`pgmpy.base`.</span>
 
 <span class="sd">- ``short_descr`` (str): One-line description of the tag.</span>
 
@@ -908,6 +909,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">skbase.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseObject</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">ADMG</span><span class="p">,</span> <span class="n">DAG</span><span class="p">,</span> <span class="n">MAG</span><span class="p">,</span> <span class="n">PDAG</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">DiscreteBayesianNetwork</span><span class="p">,</span> <span class="n">DiscreteMarkovNetwork</span><span class="p">,</span> <span class="n">LinearGaussianBayesianNetwork</span><span class="p">,</span> <span class="n">SEMGraph</span>
 
 <span class="n">OBJECT_TYPES</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"causal_discovery"</span><span class="p">,</span>
@@ -916,11 +918,24 @@
     <span class="s2">"bivariate_score"</span><span class="p">,</span>
     <span class="s2">"supervised_metric"</span><span class="p">,</span>
     <span class="s2">"unsupervised_metric"</span><span class="p">,</span>
+    <span class="s2">"reader"</span><span class="p">,</span>
+    <span class="s2">"writer"</span><span class="p">,</span>
 <span class="p">]</span>
 
 <span class="n">METRIC_TYPES</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"supervised_metric"</span><span class="p">,</span> <span class="s2">"unsupervised_metric"</span><span class="p">]</span>
 
 <span class="n">DATA_TYPES</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"discrete"</span><span class="p">,</span> <span class="s2">"continuous"</span><span class="p">,</span> <span class="s2">"mixed"</span><span class="p">]</span>
+
+<span class="n">GRAPH_TYPES</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="n">DAG</span><span class="p">,</span>
+    <span class="n">PDAG</span><span class="p">,</span>
+    <span class="n">MAG</span><span class="p">,</span>
+    <span class="n">ADMG</span><span class="p">,</span>
+    <span class="n">DiscreteBayesianNetwork</span><span class="p">,</span>
+    <span class="n">DiscreteMarkovNetwork</span><span class="p">,</span>
+    <span class="n">LinearGaussianBayesianNetwork</span><span class="p">,</span>
+    <span class="n">SEMGraph</span><span class="p">,</span>
+<span class="p">]</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_BaseTag</span><span class="p">(</span><span class="n">BaseObject</span><span class="p">):</span>
@@ -960,9 +975,11 @@
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Unique lowercase name of the object.</span>
 
-<span class="sd">    CI tests, structure scores, bivariate scores, and metrics can be selected by this name, e.g.</span>
-<span class="sd">    ``PC(ci_test="pearsonr")``, ``GES(scoring_method="bic-g")``, or</span>
-<span class="sd">    ``PC(return_type="dag").fit(data).score(X=data, metric="correlation_score")``.</span>
+<span class="sd">    CI tests, structure scores, bivariate scores, metrics, and file formats can be selected by this name, e.g.</span>
+<span class="sd">    ``PC(ci_test="pearsonr")``, ``GES(scoring_method="bic-g")``,</span>
+<span class="sd">    ``PC(return_type="dag").fit(data).score(X=data, metric="correlation_score")``, or</span>
+<span class="sd">    ``model.save("model.txt", filetype="bif")``. The reader and the writer of a file format have the format's name,</span>
+<span class="sd">    which is also its file extension.</span>
 <span class="sd">    """</span>
 
     <span class="n">_tags</span> <span class="o">=</span> <span class="p">{</span>
@@ -1002,13 +1019,31 @@
 <span class="sd">      is given ``ci_test=None`` or ``scoring_method=None``.</span>
 <span class="sd">    - Metrics: ``"supervised"`` or ``"unsupervised"``, for the metric used by</span>
 <span class="sd">      :meth:`pgmpy.causal_discovery._base.BaseCausalDiscovery.score` when ``metric=None``.</span>
+<span class="sd">    - File writers: the graph or model class whose ``save`` and ``load`` use the format when neither ``filetype`` nor</span>
+<span class="sd">      the file extension names a format. A subclass uses the default format of its closest base class.</span>
 <span class="sd">    """</span>
 
     <span class="n">_tags</span> <span class="o">=</span> <span class="p">{</span>
         <span class="s2">"tag_name"</span><span class="p">:</span> <span class="s2">"default_for"</span><span class="p">,</span>
-        <span class="s2">"parent_type"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"ci_test"</span><span class="p">,</span> <span class="s2">"structure_score"</span><span class="p">]</span> <span class="o">+</span> <span class="n">METRIC_TYPES</span><span class="p">,</span>
-        <span class="s2">"tag_type"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"str"</span><span class="p">,</span> <span class="n">DATA_TYPES</span> <span class="o">+</span> <span class="p">[</span><span class="s2">"supervised"</span><span class="p">,</span> <span class="s2">"unsupervised"</span><span class="p">,</span> <span class="kc">None</span><span class="p">]),</span>
+        <span class="s2">"parent_type"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"ci_test"</span><span class="p">,</span> <span class="s2">"structure_score"</span><span class="p">]</span> <span class="o">+</span> <span class="n">METRIC_TYPES</span> <span class="o">+</span> <span class="p">[</span><span class="s2">"writer"</span><span class="p">],</span>
+        <span class="s2">"tag_type"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"str"</span><span class="p">,</span> <span class="n">DATA_TYPES</span> <span class="o">+</span> <span class="p">[</span><span class="s2">"supervised"</span><span class="p">,</span> <span class="s2">"unsupervised"</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">+</span> <span class="n">GRAPH_TYPES</span><span class="p">),</span>
         <span class="s2">"short_descr"</span><span class="p">:</span> <span class="s2">"What the object is used by default for, or None."</span><span class="p">,</span>
+    <span class="p">}</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">supported_graph_types</span><span class="p">(</span><span class="n">_BaseTag</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Graph or model classes that the object accepts, including their subclasses.</span>
+
+<span class="sd">    - Metrics: the classes of the graphs that the metric compares.</span>
+<span class="sd">    - File writers: the classes of the models that the format can store.</span>
+<span class="sd">    """</span>
+
+    <span class="n">_tags</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"tag_name"</span><span class="p">:</span> <span class="s2">"supported_graph_types"</span><span class="p">,</span>
+        <span class="s2">"parent_type"</span><span class="p">:</span> <span class="n">METRIC_TYPES</span> <span class="o">+</span> <span class="p">[</span><span class="s2">"writer"</span><span class="p">],</span>
+        <span class="s2">"tag_type"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"list"</span><span class="p">,</span> <span class="n">GRAPH_TYPES</span><span class="p">),</span>
+        <span class="s2">"short_descr"</span><span class="p">:</span> <span class="s2">"Graph or model classes the object accepts."</span><span class="p">,</span>
     <span class="p">}</span>
 
 
@@ -1269,17 +1304,6 @@
     <span class="p">}</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">supported_graph_types</span><span class="p">(</span><span class="n">_BaseTag</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Graph classes from :mod:`pgmpy.base` that the metric accepts."""</span>
-
-    <span class="n">_tags</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="s2">"tag_name"</span><span class="p">:</span> <span class="s2">"supported_graph_types"</span><span class="p">,</span>
-        <span class="s2">"parent_type"</span><span class="p">:</span> <span class="n">METRIC_TYPES</span><span class="p">,</span>
-        <span class="s2">"tag_type"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"list"</span><span class="p">,</span> <span class="p">[</span><span class="n">DAG</span><span class="p">,</span> <span class="n">PDAG</span><span class="p">,</span> <span class="n">MAG</span><span class="p">,</span> <span class="n">ADMG</span><span class="p">]),</span>
-        <span class="s2">"short_descr"</span><span class="p">:</span> <span class="s2">"Graph classes the metric accepts."</span><span class="p">,</span>
-    <span class="p">}</span>
-
-
 <span class="k">class</span><span class="w"> </span><span class="nc">output_type</span><span class="p">(</span><span class="n">_BaseTag</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Type of the value returned by ``evaluate``.</span>
@@ -1313,6 +1337,27 @@
         <span class="s2">"parent_type"</span><span class="p">:</span> <span class="n">METRIC_TYPES</span><span class="p">,</span>
         <span class="s2">"tag_type"</span><span class="p">:</span> <span class="s2">"bool"</span><span class="p">,</span>
         <span class="s2">"short_descr"</span><span class="p">:</span> <span class="s2">"Whether a lower value means a better graph (scalar output only)."</span><span class="p">,</span>
+    <span class="p">}</span>
+
+
+<span class="c1"># ------------</span>
+<span class="c1"># File writers</span>
+<span class="c1"># ------------</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">capability__parameters</span><span class="p">(</span><span class="n">_BaseTag</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Whether the file format stores the parameters of a model, such as the CPDs of a Bayesian network.</span>
+
+<span class="sd">    Writing a model with CPDs in a format that stores only the graph structure, such as dagitty, warns that the CPDs</span>
+<span class="sd">    are not saved.</span>
+<span class="sd">    """</span>
+
+    <span class="n">_tags</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"tag_name"</span><span class="p">:</span> <span class="s2">"capability:parameters"</span><span class="p">,</span>
+        <span class="s2">"parent_type"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"writer"</span><span class="p">],</span>
+        <span class="s2">"tag_type"</span><span class="p">:</span> <span class="s2">"bool"</span><span class="p">,</span>
+        <span class="s2">"short_descr"</span><span class="p">:</span> <span class="s2">"Whether the file format stores the parameters of a model."</span><span class="p">,</span>
     <span class="p">}</span>
 
 

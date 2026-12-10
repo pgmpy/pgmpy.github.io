@@ -881,6 +881,7 @@
   <h1>Source code for pgmpy.base.DAG</h1><div class="highlight"><pre>
 <span></span><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">io</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">itertools</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Hashable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">os</span><span class="w"> </span><span class="kn">import</span> <span class="n">PathLike</span>
@@ -891,12 +892,12 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.base._file_io</span><span class="w"> </span><span class="kn">import</span> <span class="n">_FileIOMixin</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.base._mixin_roles</span><span class="w"> </span><span class="kn">import</span> <span class="n">_GraphRolesMixin</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.ci_tests</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseCITest</span><span class="p">,</span> <span class="n">get_ci_test</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.independencies</span><span class="w"> </span><span class="kn">import</span> <span class="n">Independencies</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.utils._random</span><span class="w"> </span><span class="kn">import</span> <span class="n">_rename_to_rng</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.utils._warnings</span><span class="w"> </span><span class="kn">import</span> <span class="n">_warn_external</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.utils.parser</span><span class="w"> </span><span class="kn">import</span> <span class="n">parse_dagitty</span><span class="p">,</span> <span class="n">parse_lavaan</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">ADMG</span>
@@ -904,7 +905,7 @@
 
 <div class="viewcode-block" id="DAG">
 <a class="viewcode-back" href="../../../api/generated/base/pgmpy.base.DAG.html#pgmpy.base.DAG">[docs]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">DAG</span><span class="p">(</span><span class="n">_GraphRolesMixin</span><span class="p">,</span> <span class="n">nx</span><span class="o">.</span><span class="n">DiGraph</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">DAG</span><span class="p">(</span><span class="n">_FileIOMixin</span><span class="p">,</span> <span class="n">_GraphRolesMixin</span><span class="p">,</span> <span class="n">nx</span><span class="o">.</span><span class="n">DiGraph</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Directed Graphical Model, graph with vertex roles.</span>
 
 <span class="sd">    Each node in the graph can represent either a random variable, ``Factor``,</span>
@@ -1107,130 +1108,40 @@
         <span class="n">string</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">filename</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">PathLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">DAG</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Initializes a `DAG` instance using lavaan syntax.</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        string: str (default: None)</span>
-<span class="sd">            A `lavaan` style multiline set of regression equation representing the model.</span>
-<span class="sd">            Refer http://lavaan.ugent.be/tutorial/syntax1.html for details.</span>
-
-<span class="sd">        filename: str (default: None)</span>
-<span class="sd">            The filename of the file containing the model in lavaan syntax.</span>
-
-<span class="sd">        Warns</span>
-<span class="sd">        -----</span>
-<span class="sd">        UserWarning</span>
-<span class="sd">            If residual correlations are ignored when constructing the DAG.</span>
-
-<span class="sd">        Examples</span>
-<span class="sd">        --------</span>
-<span class="sd">        """</span>
-        <span class="k">if</span> <span class="n">filename</span><span class="p">:</span>
-            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">filename</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
-                <span class="n">lavaan_str</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">readlines</span><span class="p">()</span>
-        <span class="k">elif</span> <span class="n">string</span><span class="p">:</span>
-            <span class="n">lavaan_str</span> <span class="o">=</span> <span class="n">string</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Either `filename` or `string` need to be specified"</span><span class="p">)</span>
-        <span class="n">ebunch</span><span class="p">,</span> <span class="n">latents</span><span class="p">,</span> <span class="n">err_corr</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">parse_lavaan</span><span class="p">(</span><span class="n">lavaan_str</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">err_corr</span><span class="p">:</span>
-            <span class="n">_warn_external</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"Residual correlations </span><span class="si">{</span><span class="n">err_corr</span><span class="si">}</span><span class="s2"> are ignored in DAG. Use the SEM class to keep them."</span><span class="p">,</span>
-                <span class="ne">UserWarning</span><span class="p">,</span>
-            <span class="p">)</span>
-        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">ebunch</span><span class="o">=</span><span class="n">ebunch</span><span class="p">,</span> <span class="n">latents</span><span class="o">=</span><span class="n">latents</span><span class="p">)</span></div>
+<span class="w">        </span><span class="sd">"""Deprecated, use ``DAG.load(filename, filetype="lavaan")`` instead."""</span>
+        <span class="n">message</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"`</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.from_lavaan` is deprecated since v1.2.0 and will be removed in v2.0. Use "</span>
+            <span class="s1">'`DAG.load(filename, filetype="lavaan")` instead, or `DAG.load(io.StringIO(string), filetype="lavaan")` '</span>
+            <span class="s2">"for a string."</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="bp">cls</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">DAG</span><span class="p">:</span>
+            <span class="n">message</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">" Then create the </span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> with `</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">(dag, roles=dag.get_role_dict())`."</span>
+        <span class="n">_warn_external</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="ne">FutureWarning</span><span class="p">)</span>
+        <span class="n">dag</span> <span class="o">=</span> <span class="n">DAG</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">filename</span><span class="o">=</span><span class="n">filename</span> <span class="ow">or</span> <span class="n">io</span><span class="o">.</span><span class="n">StringIO</span><span class="p">(</span><span class="n">string</span><span class="p">),</span> <span class="n">filetype</span><span class="o">=</span><span class="s2">"lavaan"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">dag</span><span class="p">,</span> <span class="bp">cls</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">dag</span>
+        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">ebunch</span><span class="o">=</span><span class="n">dag</span><span class="p">,</span> <span class="n">roles</span><span class="o">=</span><span class="n">dag</span><span class="o">.</span><span class="n">get_role_dict</span><span class="p">())</span></div>
 
 
 <div class="viewcode-block" id="DAG.from_dagitty">
 <a class="viewcode-back" href="../../../api/generated/base/pgmpy.base.DAG.html#pgmpy.base.DAG.from_dagitty">[docs]</a>
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">from_dagitty</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">string</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">filename</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">DAG</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Initializes a `DAG` instance using DAGitty syntax.</span>
+<span class="w">        </span><span class="sd">"""Deprecated, use ``DAG.load(filename, filetype="dagitty")`` instead."""</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">LinearGaussianBayesianNetwork</span>
 
-<span class="sd">        Creates a `DAG` from the dagitty string. If parameter `beta` is specified in the DAGitty</span>
-<span class="sd">        string, the method returns a `LinearGaussianBayesianNetwork` instead of a plain `DAG`.</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        string: str (default: None)</span>
-<span class="sd">            A `DAGitty` style multiline set of regression equation representing the model.</span>
-<span class="sd">            Refer https://www.dagitty.net/manual-3.x.pdf#page=3.58 and</span>
-<span class="sd">            https://github.com/jtextor/dagitty/blob/7a657776dc8f5e5ba4e323edb028e2c2aaf29327/gui/js/dagitty.js#L3417</span>
-
-<span class="sd">        filename: str (default: None)</span>
-<span class="sd">            The filename of the file containing the model in DAGitty syntax.</span>
-
-<span class="sd">        Examples</span>
-<span class="sd">        --------</span>
-<span class="sd">        &gt;&gt;&gt; from pgmpy.base import DAG</span>
-<span class="sd">        &gt;&gt;&gt; dag = DAG.from_dagitty(</span>
-<span class="sd">        ...     "dag{'carry matches' [latent] cancer [outcome] smoking -&gt; 'carry matches' [beta=0.2] "</span>
-<span class="sd">        ...     "smoking -&gt; cancer [beta=0.5] 'carry matches' -&gt; cancer }"</span>
-<span class="sd">        ... )</span>
-
-<span class="sd">        Creating a Linear Gaussian Bayesian network from dagitty:</span>
-
-<span class="sd">        &gt;&gt;&gt; from pgmpy.base import DAG</span>
-<span class="sd">        &gt;&gt;&gt; from pgmpy.models import LinearGaussianBayesianNetwork as LGBN</span>
-
-<span class="sd">        # Specifying beta creates a LinearGaussianBayesianNetwork instance</span>
-<span class="sd">        &gt;&gt;&gt; dag = DAG.from_dagitty("dag{X -&gt; Y [beta=0.3] Y -&gt; Z [beta=0.1]}")</span>
-<span class="sd">        &gt;&gt;&gt; data = dag.simulate(n_samples=int(1e4))</span>
-
-<span class="sd">        &gt;&gt;&gt; from pgmpy.base import DAG</span>
-<span class="sd">        &gt;&gt;&gt; from pgmpy.models import LinearGaussianBayesianNetwork as LGBN</span>
-<span class="sd">        """</span>
-        <span class="k">if</span> <span class="n">filename</span><span class="p">:</span>
-            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">filename</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
-                <span class="n">dagitty_str</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">readlines</span><span class="p">()</span>
-        <span class="k">elif</span> <span class="n">string</span><span class="p">:</span>
-            <span class="n">dagitty_str</span> <span class="o">=</span> <span class="n">string</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Either `filename` or `string` need to be specified"</span><span class="p">)</span>
-
-        <span class="n">ebunch</span><span class="p">,</span> <span class="n">roles</span><span class="p">,</span> <span class="n">coefs</span><span class="p">,</span> <span class="n">nodes</span> <span class="o">=</span> <span class="n">parse_dagitty</span><span class="p">(</span><span class="n">dagitty_str</span><span class="p">)</span>
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">coefs</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="n">dag</span> <span class="o">=</span> <span class="bp">cls</span><span class="p">(</span><span class="n">ebunch</span><span class="o">=</span><span class="n">ebunch</span><span class="p">,</span> <span class="n">roles</span><span class="o">=</span><span class="n">roles</span><span class="p">)</span>
-            <span class="n">dag</span><span class="o">.</span><span class="n">add_nodes_from</span><span class="p">(</span><span class="n">nodes</span><span class="p">)</span>
+        <span class="n">message</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"`</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.from_dagitty` is deprecated since v1.2.0 and will be removed in v2.0. Use "</span>
+            <span class="s1">'`DAG.load(filename, filetype="dagitty")` instead, or `DAG.load(io.StringIO(string), filetype="dagitty")` '</span>
+            <span class="s2">"for a string."</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="bp">cls</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">DAG</span><span class="p">:</span>
+            <span class="n">message</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">" Then create the </span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> with `</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">(dag, roles=dag.get_role_dict())`."</span>
+        <span class="n">_warn_external</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="ne">FutureWarning</span><span class="p">)</span>
+        <span class="n">dag</span> <span class="o">=</span> <span class="n">DAG</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">filename</span><span class="o">=</span><span class="n">filename</span> <span class="ow">or</span> <span class="n">io</span><span class="o">.</span><span class="n">StringIO</span><span class="p">(</span><span class="n">string</span><span class="p">),</span> <span class="n">filetype</span><span class="o">=</span><span class="s2">"dagitty"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">dag</span><span class="p">,</span> <span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">LinearGaussianBayesianNetwork</span><span class="p">)):</span>
             <span class="k">return</span> <span class="n">dag</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.factors.continuous</span><span class="w"> </span><span class="kn">import</span> <span class="n">LinearGaussianCPD</span>
-            <span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">LinearGaussianBayesianNetwork</span>
-
-            <span class="n">lgbn</span> <span class="o">=</span> <span class="n">LinearGaussianBayesianNetwork</span><span class="p">(</span><span class="n">ebunch</span><span class="o">=</span><span class="n">ebunch</span><span class="p">,</span> <span class="n">roles</span><span class="o">=</span><span class="n">roles</span><span class="p">)</span>
-            <span class="n">lgbn</span><span class="o">.</span><span class="n">add_nodes_from</span><span class="p">(</span><span class="n">nodes</span><span class="p">)</span>
-
-            <span class="n">std</span> <span class="o">=</span> <span class="mi">1</span>
-            <span class="n">intercept</span> <span class="o">=</span> <span class="mi">0</span>
-
-            <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">()</span>
-            <span class="n">cpds</span> <span class="o">=</span> <span class="p">[]</span>
-            <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">var</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">lgbn</span><span class="o">.</span><span class="n">nodes</span><span class="p">()):</span>
-                <span class="n">parents</span> <span class="o">=</span> <span class="n">lgbn</span><span class="o">.</span><span class="n">get_parents</span><span class="p">(</span><span class="n">var</span><span class="p">)</span>
-                <span class="k">if</span> <span class="n">var</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">coefs</span><span class="p">:</span>
-                    <span class="n">coefs</span><span class="p">[</span><span class="n">var</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-
-                <span class="n">beta</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">loc</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">parents</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))</span>
-                <span class="n">beta</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">intercept</span>
-
-                <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">ev</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">parents</span><span class="p">):</span>
-                    <span class="k">if</span> <span class="n">ev</span> <span class="ow">in</span> <span class="n">coefs</span><span class="p">[</span><span class="n">var</span><span class="p">]:</span>
-                        <span class="n">beta</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="n">coefs</span><span class="p">[</span><span class="n">var</span><span class="p">][</span><span class="n">ev</span><span class="p">]</span>
-
-                <span class="n">cpd</span> <span class="o">=</span> <span class="n">LinearGaussianCPD</span><span class="p">(</span>
-                    <span class="n">variable</span><span class="o">=</span><span class="n">var</span><span class="p">,</span>
-                    <span class="n">beta</span><span class="o">=</span><span class="n">beta</span><span class="p">,</span>
-                    <span class="n">std</span><span class="o">=</span><span class="n">std</span><span class="p">,</span>
-                    <span class="n">evidence</span><span class="o">=</span><span class="n">parents</span><span class="p">,</span>
-                <span class="p">)</span>
-
-                <span class="n">cpds</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">cpd</span><span class="p">)</span>
-            <span class="n">lgbn</span><span class="o">.</span><span class="n">add_cpds</span><span class="p">(</span><span class="o">*</span><span class="n">cpds</span><span class="p">)</span>
-
-            <span class="k">return</span> <span class="n">lgbn</span></div>
+        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">ebunch</span><span class="o">=</span><span class="n">dag</span><span class="p">,</span> <span class="n">roles</span><span class="o">=</span><span class="n">dag</span><span class="o">.</span><span class="n">get_role_dict</span><span class="p">())</span></div>
 
 
 <div class="viewcode-block" id="DAG.add_edge">
@@ -2592,133 +2503,29 @@
 <div class="viewcode-block" id="DAG.to_lavaan">
 <a class="viewcode-back" href="../../../api/generated/base/pgmpy.base.DAG.html#pgmpy.base.DAG.to_lavaan">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">to_lavaan</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Convert the DAG to lavaan syntax representation.</span>
+<span class="w">        </span><span class="sd">"""Deprecated, use ``save(filename, filetype="lavaan")`` or ``pgmpy.readwrite.LavaanWriter`` instead."""</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.readwrite</span><span class="w"> </span><span class="kn">import</span> <span class="n">LavaanWriter</span>
 
-<span class="sd">        The lavaan syntax represents structural equations where each line</span>
-<span class="sd">        shows a dependent variable regressed on its parents using the ~ operator.</span>
-<span class="sd">        Isolated nodes (nodes with no parents) are not included in the output.</span>
-
-<span class="sd">        Returns</span>
-<span class="sd">        -------</span>
-<span class="sd">        str</span>
-<span class="sd">            String representation of the DAG in lavaan syntax format.</span>
-<span class="sd">            Each line represents a regression equation where the dependent</span>
-<span class="sd">            variable is regressed on its parents.</span>
-
-<span class="sd">        Examples</span>
-<span class="sd">        --------</span>
-<span class="sd">        &gt;&gt;&gt; from pgmpy.base import DAG</span>
-<span class="sd">        &gt;&gt;&gt; dag = DAG([("X", "Y"), ("Z", "Y")])</span>
-<span class="sd">        &gt;&gt;&gt; print(dag.to_lavaan())</span>
-<span class="sd">        Y ~ X + Z</span>
-
-<span class="sd">        &gt;&gt;&gt; dag2 = DAG([("A", "B"), ("B", "C")])</span>
-<span class="sd">        &gt;&gt;&gt; print(dag2.to_lavaan())</span>
-<span class="sd">        B ~ A</span>
-<span class="sd">        C ~ B</span>
-
-<span class="sd">        &gt;&gt;&gt; # Empty DAG returns empty string</span>
-<span class="sd">        &gt;&gt;&gt; empty_dag = DAG()</span>
-<span class="sd">        &gt;&gt;&gt; empty_dag.to_lavaan()</span>
-<span class="sd">        ''</span>
-
-<span class="sd">        Notes</span>
-<span class="sd">        -----</span>
-<span class="sd">        - Node names are converted to string representations using str().</span>
-<span class="sd">        - If node names contain spaces or special characters, they will be used as-is.</span>
-<span class="sd">        - Users should ensure node names are valid in R/lavaan context if needed.</span>
-
-<span class="sd">        References</span>
-<span class="sd">        ----------</span>
-<span class="sd">        lavaan syntax: http://lavaan.ugent.be/tutorial/syntax1.html</span>
-<span class="sd">        """</span>
-        <span class="n">lavaan_statements</span> <span class="o">=</span> <span class="p">[]</span>
-
-        <span class="c1"># Create regression equations for nodes with parents in the format "Y ~ X + Z"</span>
-        <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="nb">str</span><span class="p">):</span>
-            <span class="n">parents</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_parents</span><span class="p">(</span><span class="n">node</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">parents</span><span class="p">:</span>
-                <span class="n">node_str</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">node</span><span class="p">)</span>
-                <span class="n">parent_strs</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">([</span><span class="nb">str</span><span class="p">(</span><span class="n">parent</span><span class="p">)</span> <span class="k">for</span> <span class="n">parent</span> <span class="ow">in</span> <span class="n">parents</span><span class="p">],</span> <span class="n">key</span><span class="o">=</span><span class="nb">str</span><span class="p">)</span>
-                <span class="n">parents_str</span> <span class="o">=</span> <span class="s2">" + "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parent_strs</span><span class="p">)</span>
-                <span class="n">lavaan_statements</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">node_str</span><span class="si">}</span><span class="s2"> ~ </span><span class="si">{</span><span class="n">parents_str</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-
-        <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lavaan_statements</span><span class="p">)</span></div>
+        <span class="n">_warn_external</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"`</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.to_lavaan` is deprecated since v1.2.0 and will be removed in v2.0. Use "</span>
+            <span class="s1">'`save(filename, filetype="lavaan")` instead, or `str(LavaanWriter(model))` for a string.'</span><span class="p">,</span>
+            <span class="ne">FutureWarning</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">LavaanWriter</span><span class="p">(</span><span class="bp">self</span><span class="p">))</span></div>
 
 
 <div class="viewcode-block" id="DAG.to_dagitty">
 <a class="viewcode-back" href="../../../api/generated/base/pgmpy.base.DAG.html#pgmpy.base.DAG.to_dagitty">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">to_dagitty</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Convert the DAG to dagitty syntax representation.</span>
+<span class="w">        </span><span class="sd">"""Deprecated, use ``save(filename, filetype="dagitty")`` or ``pgmpy.readwrite.DagittyWriter`` instead."""</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.readwrite</span><span class="w"> </span><span class="kn">import</span> <span class="n">DagittyWriter</span>
 
-<span class="sd">        The dagitty syntax represents directed acyclic graphs using</span>
-<span class="sd">        the dag { statements } format with -&gt; for directed edges.</span>
-<span class="sd">        Isolated nodes (nodes with no edges) are included as standalone nodes.</span>
-
-<span class="sd">        Returns</span>
-<span class="sd">        -------</span>
-<span class="sd">        str</span>
-<span class="sd">            String representation of the DAG in dagitty syntax format.</span>
-
-<span class="sd">        Examples</span>
-<span class="sd">        --------</span>
-<span class="sd">        &gt;&gt;&gt; from pgmpy.base import DAG</span>
-<span class="sd">        &gt;&gt;&gt; dag = DAG([("X", "Y"), ("Z", "Y")])</span>
-<span class="sd">        &gt;&gt;&gt; print(dag.to_dagitty())</span>
-<span class="sd">        dag {</span>
-<span class="sd">        X -&gt; Y</span>
-<span class="sd">        Z -&gt; Y</span>
-<span class="sd">        }</span>
-
-<span class="sd">        &gt;&gt;&gt; dag2 = DAG([("A", "B"), ("B", "C")])</span>
-<span class="sd">        &gt;&gt;&gt; print(dag2.to_dagitty())</span>
-<span class="sd">        dag {</span>
-<span class="sd">        A -&gt; B</span>
-<span class="sd">        B -&gt; C</span>
-<span class="sd">        }</span>
-
-<span class="sd">        &gt;&gt;&gt; # DAG with isolated node</span>
-<span class="sd">        &gt;&gt;&gt; dag3 = DAG()</span>
-<span class="sd">        &gt;&gt;&gt; dag3.add_nodes_from(["A", "B"])</span>
-<span class="sd">        &gt;&gt;&gt; dag3.add_edge("A", "B")</span>
-<span class="sd">        &gt;&gt;&gt; dag3.add_node("C")  # Isolated node</span>
-<span class="sd">        &gt;&gt;&gt; print(dag3.to_dagitty())</span>
-<span class="sd">        dag {</span>
-<span class="sd">        A -&gt; B</span>
-<span class="sd">        C</span>
-<span class="sd">        }</span>
-
-<span class="sd">        Notes</span>
-<span class="sd">        -----</span>
-<span class="sd">        - Node names are converted to string representations using str().</span>
-<span class="sd">        - If node names contain spaces or special characters, they will be used as-is.</span>
-<span class="sd">        - Users should ensure node names are valid in R/dagitty context if needed.</span>
-
-<span class="sd">        References</span>
-<span class="sd">        ----------</span>
-<span class="sd">        dagitty syntax: https://cran.r-project.org/web/packages/dagitty/dagitty.pdf</span>
-<span class="sd">        """</span>
-        <span class="n">statements</span> <span class="o">=</span> <span class="p">[]</span>
-
-        <span class="c1"># Create edge statements in "X -&gt; Y" format and add isolated nodes</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">edges</span><span class="p">():</span>
-            <span class="n">edge_statements</span> <span class="o">=</span> <span class="p">[]</span>
-            <span class="k">for</span> <span class="n">parent</span><span class="p">,</span> <span class="n">child</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">edges</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="nb">str</span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">]))):</span>
-                <span class="n">parent_str</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">parent</span><span class="p">)</span>
-                <span class="n">child_str</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">child</span><span class="p">)</span>
-                <span class="n">edge_statements</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">parent_str</span><span class="si">}</span><span class="s2"> -&gt; </span><span class="si">{</span><span class="n">child_str</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-            <span class="n">statements</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">edge_statements</span><span class="p">)</span>
-
-        <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">nx</span><span class="o">.</span><span class="n">isolates</span><span class="p">(</span><span class="bp">self</span><span class="p">),</span> <span class="n">key</span><span class="o">=</span><span class="nb">str</span><span class="p">):</span>
-            <span class="n">statements</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">node</span><span class="p">))</span>
-
-        <span class="n">content</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">statements</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">content</span><span class="p">:</span>
-            <span class="k">return</span> <span class="sa">f</span><span class="s2">"dag </span><span class="se">{{\n</span><span class="si">{</span><span class="n">content</span><span class="si">}</span><span class="se">\n}}</span><span class="s2">"</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="k">return</span> <span class="s2">"dag {</span><span class="se">\n</span><span class="s2">}"</span></div>
+        <span class="n">_warn_external</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"`</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.to_dagitty` is deprecated since v1.2.0 and will be removed in v2.0. Use "</span>
+            <span class="s1">'`save(filename, filetype="dagitty")` instead, or `str(DagittyWriter(model))` for a string.'</span><span class="p">,</span>
+            <span class="ne">FutureWarning</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">DagittyWriter</span><span class="p">(</span><span class="bp">self</span><span class="p">))</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_variable_name_contains_non_string</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>

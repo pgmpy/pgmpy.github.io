@@ -1211,75 +1211,48 @@
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Exports the CPD as a pandas dataframe.</span>
 
+<span class="sd">        It has one column per state of the variable and one row per combination of evidence states, both in the</span>
+<span class="sd">        order of `state_names`. A CPD without evidence gives a single row.</span>
+
 <span class="sd">        Examples</span>
 <span class="sd">        --------</span>
-<span class="sd">        &gt;&gt;&gt; from pgmpy.example_models import load_model</span>
-<span class="sd">        &gt;&gt;&gt; model = load_model("bnlearn/insurance")</span>
-<span class="sd">        &gt;&gt;&gt; cpd = model.get_cpds(node="ThisCarCost")</span>
-<span class="sd">        &gt;&gt;&gt; df = cpd.to_dataframe()</span>
-<span class="sd">        &gt;&gt;&gt; df.query(</span>
-<span class="sd">        ...     "CarValue=='FiftyThou' and Theft == 'True'"</span>
-<span class="sd">        ... )  # doctest: +NORMALIZE_WHITESPACE</span>
-<span class="sd">        ThisCarCost                 HundredThou  Million   TenThou  Thousand</span>
-<span class="sd">        ThisCarDam CarValue  Theft</span>
-<span class="sd">        Mild       FiftyThou True      0.950000      0.0  0.020000  0.030000</span>
-<span class="sd">        Moderate   FiftyThou True      0.998000      0.0  0.001000  0.001000</span>
-<span class="sd">        None       FiftyThou True      0.950000      0.0  0.010000  0.040000</span>
-<span class="sd">        Severe     FiftyThou True      0.999998      0.0  0.000001  0.000001</span>
-<span class="sd">        &gt;&gt;&gt; # Probability sums up to zero, for every combination of evidence variables</span>
-<span class="sd">        &gt;&gt;&gt; df.sum(axis=1)</span>
-<span class="sd">        ThisCarDam  CarValue    Theft</span>
-<span class="sd">        Mild        FiftyThou   False    1.0</span>
-<span class="sd">                                True     1.0</span>
-<span class="sd">                    FiveThou    False    1.0</span>
-<span class="sd">                                True     1.0</span>
-<span class="sd">                    Million     False    1.0</span>
-<span class="sd">                                True     1.0</span>
-<span class="sd">                    TenThou     False    1.0</span>
-<span class="sd">                                True     1.0</span>
-<span class="sd">                    TwentyThou  False    1.0</span>
-<span class="sd">                                True     1.0</span>
-<span class="sd">        Moderate    FiftyThou   False    1.0</span>
-<span class="sd">                                True     1.0</span>
-<span class="sd">                    FiveThou    False    1.0</span>
-<span class="sd">                                True     1.0</span>
-<span class="sd">                    Million     False    1.0</span>
-<span class="sd">                                True     1.0</span>
-<span class="sd">                    TenThou     False    1.0</span>
-<span class="sd">                                True     1.0</span>
-<span class="sd">                    TwentyThou  False    1.0</span>
-<span class="sd">                                True     1.0</span>
-<span class="sd">        None        FiftyThou   False    1.0</span>
-<span class="sd">                                True     1.0</span>
-<span class="sd">                    FiveThou    False    1.0</span>
-<span class="sd">                                True     1.0</span>
-<span class="sd">                    Million     False    1.0</span>
-<span class="sd">                                True     1.0</span>
-<span class="sd">                    TenThou     False    1.0</span>
-<span class="sd">                                True     1.0</span>
-<span class="sd">                    TwentyThou  False    1.0</span>
-<span class="sd">                                True     1.0</span>
-<span class="sd">        Severe      FiftyThou   False    1.0</span>
-<span class="sd">                                True     1.0</span>
-<span class="sd">                    FiveThou    False    1.0</span>
-<span class="sd">                                True     1.0</span>
-<span class="sd">                    Million     False    1.0</span>
-<span class="sd">                                True     1.0</span>
-<span class="sd">                    TenThou     False    1.0</span>
-<span class="sd">                                True     1.0</span>
-<span class="sd">                    TwentyThou  False    1.0</span>
-<span class="sd">                                True     1.0</span>
-<span class="sd">        dtype: float64</span>
+<span class="sd">        &gt;&gt;&gt; from pgmpy.factors.discrete import TabularCPD</span>
+<span class="sd">        &gt;&gt;&gt; cpd = TabularCPD(</span>
+<span class="sd">        ...     variable="grade",</span>
+<span class="sd">        ...     variable_card=3,</span>
+<span class="sd">        ...     values=[[0.3, 0.05, 0.9, 0.5], [0.4, 0.25, 0.08, 0.3], [0.3, 0.7, 0.02, 0.2]],</span>
+<span class="sd">        ...     evidence=["intel", "diff"],</span>
+<span class="sd">        ...     evidence_card=[2, 2],</span>
+<span class="sd">        ...     state_names={"grade": ["A", "B", "C"], "intel": ["low", "high"], "diff": ["easy", "hard"]},</span>
+<span class="sd">        ... )</span>
+<span class="sd">        &gt;&gt;&gt; cpd.to_dataframe()  # doctest: +NORMALIZE_WHITESPACE</span>
+<span class="sd">        grade          A     B     C</span>
+<span class="sd">        intel diff</span>
+<span class="sd">        low   easy  0.30  0.40  0.30</span>
+<span class="sd">              hard  0.05  0.25  0.70</span>
+<span class="sd">        high  easy  0.90  0.08  0.02</span>
+<span class="sd">              hard  0.50  0.30  0.20</span>
+<span class="sd">        &gt;&gt;&gt; cpd = TabularCPD(</span>
+<span class="sd">        ...     variable="intel", variable_card=2, values=[[0.7], [0.3]], state_names={"intel": ["low", "high"]}</span>
+<span class="sd">        ... )</span>
+<span class="sd">        &gt;&gt;&gt; cpd.to_dataframe()  # doctest: +NORMALIZE_WHITESPACE</span>
+<span class="sd">        intel  low  high</span>
+<span class="sd">        0      0.7   0.3</span>
 <span class="sd">        """</span>
-        <span class="n">state_combinations_with_all_variables</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">MultiIndex</span><span class="o">.</span><span class="n">from_product</span><span class="p">(</span>
-            <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">state_names</span><span class="p">[</span><span class="n">var</span><span class="p">]</span> <span class="k">for</span> <span class="n">var</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">variables</span><span class="p">],</span> <span class="n">names</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">variables</span>
-        <span class="p">)</span>
-        <span class="n">df_with_1_column</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
-            <span class="p">{</span><span class="s2">"probability"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">flatten</span><span class="p">()},</span>
-            <span class="n">index</span><span class="o">=</span><span class="n">state_combinations_with_all_variables</span><span class="p">,</span>
-        <span class="p">)</span>
-        <span class="n">df_with_prob_rowsum_to_1</span> <span class="o">=</span> <span class="n">df_with_1_column</span><span class="p">[</span><span class="s2">"probability"</span><span class="p">]</span><span class="o">.</span><span class="n">unstack</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">variable</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">df_with_prob_rowsum_to_1</span></div>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">compat_fns</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="n">arr</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">get_values</span><span class="p">())</span><span class="o">.</span><span class="n">T</span>
+        <span class="n">columns</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Index</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">state_names</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">variable</span><span class="p">],</span> <span class="n">name</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">variable</span><span class="p">,</span> <span class="n">tupleize_cols</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">evidence</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">variables</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
+
+        <span class="c1"># Step 1: A CPD without evidence is a single row of state probabilities.</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">evidence</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">values</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="n">columns</span><span class="p">)</span>
+
+        <span class="c1"># Step 2: Otherwise there is one row per combination of evidence states, in the order of `get_values`.</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">evidence</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">index</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Index</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">state_names</span><span class="p">[</span><span class="n">evidence</span><span class="p">[</span><span class="mi">0</span><span class="p">]],</span> <span class="n">name</span><span class="o">=</span><span class="n">evidence</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">tupleize_cols</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">index</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">MultiIndex</span><span class="o">.</span><span class="n">from_product</span><span class="p">(</span><span class="n">iterables</span><span class="o">=</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">state_names</span><span class="p">[</span><span class="n">var</span><span class="p">]</span> <span class="k">for</span> <span class="n">var</span> <span class="ow">in</span> <span class="n">evidence</span><span class="p">],</span> <span class="n">names</span><span class="o">=</span><span class="n">evidence</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">values</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="n">index</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="n">columns</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="TabularCPD.copy">

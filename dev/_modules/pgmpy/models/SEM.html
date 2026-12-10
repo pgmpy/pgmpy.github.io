@@ -879,13 +879,16 @@
                 <article class="bd-article">
                   
   <h1>Source code for pgmpy.models.SEM</h1><div class="highlight"><pre>
-<span></span><span class="kn">import</span><span class="w"> </span><span class="nn">itertools</span>
+<span></span><span class="kn">import</span><span class="w"> </span><span class="nn">io</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">itertools</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">networkx</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nx</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.utils.parser</span><span class="w"> </span><span class="kn">import</span> <span class="n">parse_lavaan</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.base._file_io</span><span class="w"> </span><span class="kn">import</span> <span class="n">_FileIOMixin</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.utils._warnings</span><span class="w"> </span><span class="kn">import</span> <span class="n">_warn_external</span>
 
 
 <div class="viewcode-block" id="SEMGraph">
@@ -998,6 +1001,8 @@
                 <span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">add_edge</span><span class="p">(</span><span class="n">t</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">t</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">weight</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Expected tuple length: 2 or 3. Got </span><span class="si">{</span><span class="n">t</span><span class="si">}</span><span class="s2"> of len </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">t</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">err_corr</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">add_nodes_from</span><span class="p">(</span><span class="n">t</span><span class="p">[:</span><span class="mi">2</span><span class="p">])</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">latents</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">latents</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">observed</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">nodes</span><span class="p">())</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">latents</span>
@@ -1728,7 +1733,7 @@
 
 <div class="viewcode-block" id="SEM">
 <a class="viewcode-back" href="../../../api/generated/models/pgmpy.models.SEM.html#pgmpy.models.SEM">[docs]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">SEM</span><span class="p">(</span><span class="n">SEMGraph</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">SEM</span><span class="p">(</span><span class="n">_FileIOMixin</span><span class="p">,</span> <span class="n">SEMGraph</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Class for representing Structural Equation Models. This class is a wrapper over</span>
 <span class="sd">    `SEMGraph` and `SEMAlg` to provide a consistent API over the different representations.</span>
@@ -1741,11 +1746,11 @@
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">syntax</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Initialize a `SEM` object. Preferred way to initialize the object is to use one of</span>
-<span class="sd">        the `from_lavaan`, `from_graph`, `from_lisrel`, or `from_RAM` methods.</span>
+<span class="sd">        Initialize a `SEM` object. Preferred way to initialize the object is to use `load` for a lavaan file, or one</span>
+<span class="sd">        of the `from_graph`, `from_lisrel`, or `from_RAM` methods.</span>
 
 <span class="sd">        There are three possible ways to initialize the model:</span>
-<span class="sd">            1. Lavaan syntax: `lavaan_str` needs to be specified.</span>
+<span class="sd">            1. Lavaan syntax (deprecated, use `load`): `lavaan_str` needs to be specified.</span>
 <span class="sd">            2. Graph structure: `ebunch`, `latents`, `err_corr`, and `err_var` need to be specified.</span>
 <span class="sd">            3. LISREL syntax: `var_names`, `params`, and `fixed_masks` need to be specified.</span>
 <span class="sd">            4. Reticular Action Model (RAM/all-y) syntax: `var_names`, `B`, `zeta`, and `wedge_y`</span>
@@ -1757,22 +1762,25 @@
 <span class="sd">            The syntax used to initialize the model.</span>
 
 <span class="sd">        kwargs:</span>
-<span class="sd">            For parameter details, check docstrings for `from_lavaan`, `from_graph`, `from_lisrel`,</span>
-<span class="sd">            and `from_RAM` methods.</span>
+<span class="sd">            For parameter details, check docstrings for `from_graph`, `from_lisrel`, and `from_RAM` methods.</span>
 
 <span class="sd">        See Also</span>
 <span class="sd">        --------</span>
-<span class="sd">        from_lavaan: Initialize a model using lavaan syntax.</span>
+<span class="sd">        load: Initialize a model from a file in lavaan syntax.</span>
 <span class="sd">        from_graph: Initialize a model using graph structure.</span>
 <span class="sd">        from_lisrel: Initialize a model using LISREL syntax.</span>
 <span class="sd">        from_RAM: Initialize a model using Reticular Action Model(RAM/all-y) syntax.</span>
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="n">syntax</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"lavaan"</span><span class="p">:</span>
-            <span class="c1"># Create a SEMGraph model using the lavaan str.</span>
-            <span class="n">ebunch</span><span class="p">,</span> <span class="n">latents</span><span class="p">,</span> <span class="n">err_corr</span><span class="p">,</span> <span class="n">err_var</span> <span class="o">=</span> <span class="n">parse_lavaan</span><span class="p">(</span><span class="n">kwargs</span><span class="p">[</span><span class="s2">"lavaan_str"</span><span class="p">])</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.readwrite</span><span class="w"> </span><span class="kn">import</span> <span class="n">LavaanReader</span>
 
-            <span class="c1"># Call the parent __init__ with the arguments</span>
-            <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">ebunch</span><span class="o">=</span><span class="n">ebunch</span><span class="p">,</span> <span class="n">latents</span><span class="o">=</span><span class="n">latents</span><span class="p">,</span> <span class="n">err_corr</span><span class="o">=</span><span class="n">err_corr</span><span class="p">)</span>
+            <span class="n">_warn_external</span><span class="p">(</span>
+                <span class="s1">'`SEM(syntax="lavaan")` is deprecated since v1.2.0 and will be removed in v2.0. Use '</span>
+                <span class="s2">"`SEM.load(filename)` instead, or `SEM.load(io.StringIO(string))` for a string."</span><span class="p">,</span>
+                <span class="ne">FutureWarning</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">model</span> <span class="o">=</span> <span class="n">LavaanReader</span><span class="p">(</span><span class="n">string</span><span class="o">=</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">kwargs</span><span class="p">[</span><span class="s2">"lavaan_str"</span><span class="p">]),</span> <span class="n">model_class</span><span class="o">=</span><span class="n">SEM</span><span class="p">)</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+            <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">ebunch</span><span class="o">=</span><span class="n">model</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">edges</span><span class="p">(),</span> <span class="n">latents</span><span class="o">=</span><span class="n">model</span><span class="o">.</span><span class="n">latents</span><span class="p">,</span> <span class="n">err_corr</span><span class="o">=</span><span class="n">model</span><span class="o">.</span><span class="n">err_graph</span><span class="o">.</span><span class="n">edges</span><span class="p">())</span>
 
         <span class="k">elif</span> <span class="n">syntax</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"graph"</span><span class="p">:</span>
             <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
@@ -1810,30 +1818,39 @@
 <a class="viewcode-back" href="../../../api/generated/models/pgmpy.models.SEM.html#pgmpy.models.SEM.from_lavaan">[docs]</a>
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">from_lavaan</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">string</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">filename</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Deprecated, use ``SEM.load(filename)`` instead."""</span>
+        <span class="n">_warn_external</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"`</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.from_lavaan` is deprecated since v1.2.0 and will be removed in v2.0. Use "</span>
+            <span class="sa">f</span><span class="s2">"`</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.load(filename)` instead, or `</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.load(io.StringIO(string))` for a string."</span><span class="p">,</span>
+            <span class="ne">FutureWarning</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">cls</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">filename</span><span class="o">=</span><span class="n">filename</span> <span class="ow">or</span> <span class="n">io</span><span class="o">.</span><span class="n">StringIO</span><span class="p">(</span><span class="n">string</span><span class="p">),</span> <span class="n">filetype</span><span class="o">=</span><span class="s2">"lavaan"</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="SEM.load">
+<a class="viewcode-back" href="../../../api/generated/models/pgmpy.models.SEM.html#pgmpy.models.SEM.load">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">load</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">filename</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span> <span class="o">|</span> <span class="n">io</span><span class="o">.</span><span class="n">IOBase</span><span class="p">,</span> <span class="n">filetype</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"SEM"</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Initializes a `SEM` instance using lavaan syntax.</span>
+<span class="sd">        Reads the SEM, with its residual correlations, from a file in lavaan syntax.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
-<span class="sd">        string: str (default: None)</span>
-<span class="sd">            A `lavaan` style multiline set of regression equation representing the model.</span>
-<span class="sd">            Refer http://lavaan.ugent.be/tutorial/syntax1.html for details.</span>
+<span class="sd">        filename: str, os.PathLike or file-like object</span>
+<span class="sd">            The path of the file to read, or a file-like object with the file contents.</span>
 
-<span class="sd">        filename: str (default: None)</span>
-<span class="sd">            The filename of the file containing the model in lavaan syntax.</span>
+<span class="sd">        filetype: str (default: None)</span>
+<span class="sd">            The format of the file. lavaan is the only format for SEM.</span>
 
-<span class="sd">        Examples</span>
-<span class="sd">        --------</span>
+<span class="sd">        kwargs: kwargs</span>
+<span class="sd">            Additional arguments for ``pgmpy.readwrite.LavaanReader``.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        SEM</span>
+<span class="sd">            The SEM in the file.</span>
 <span class="sd">        """</span>
-        <span class="k">if</span> <span class="n">filename</span><span class="p">:</span>
-            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">filename</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
-                <span class="n">lavaan_str</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">readlines</span><span class="p">()</span>
-        <span class="k">elif</span> <span class="n">string</span><span class="p">:</span>
-            <span class="n">lavaan_str</span> <span class="o">=</span> <span class="n">string</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Either `filename` or `string` need to be specified"</span><span class="p">)</span>
-
-        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">syntax</span><span class="o">=</span><span class="s2">"lavaan"</span><span class="p">,</span> <span class="n">lavaan_str</span><span class="o">=</span><span class="n">lavaan_str</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">filename</span><span class="o">=</span><span class="n">filename</span><span class="p">,</span> <span class="n">filetype</span><span class="o">=</span><span class="n">filetype</span><span class="p">,</span> <span class="n">model_class</span><span class="o">=</span><span class="bp">cls</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="SEM.from_graph">
