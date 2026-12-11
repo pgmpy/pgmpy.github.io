@@ -959,40 +959,27 @@
         <span class="k">return</span> <span class="n">Adjustment</span><span class="p">()</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="n">causal_graph_copy</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_validate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">causal_graph</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">""" """</span>
-        <span class="n">exposure</span> <span class="o">=</span> <span class="n">causal_graph</span><span class="o">.</span><span class="n">get_role</span><span class="p">(</span><span class="s2">"exposures"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="n">outcome</span> <span class="o">=</span> <span class="n">causal_graph</span><span class="o">.</span><span class="n">get_role</span><span class="p">(</span><span class="s2">"outcomes"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+<span class="w">        </span><span class="sd">"""Checks the front-door criterion for the `frontdoor` role relative to all the exposures and outcomes."""</span>
+        <span class="n">exposures</span> <span class="o">=</span> <span class="n">causal_graph</span><span class="o">.</span><span class="n">get_role</span><span class="p">(</span><span class="s2">"exposures"</span><span class="p">)</span>
+        <span class="n">outcomes</span> <span class="o">=</span> <span class="n">causal_graph</span><span class="o">.</span><span class="n">get_role</span><span class="p">(</span><span class="s2">"outcomes"</span><span class="p">)</span>
         <span class="n">Z</span> <span class="o">=</span> <span class="n">causal_graph</span><span class="o">.</span><span class="n">get_role</span><span class="p">(</span><span class="s2">"frontdoor"</span><span class="p">)</span>
 
-        <span class="c1"># 0. Get all directed paths from X to Y.  Don't check further if there aren't any.</span>
-        <span class="n">directed_paths</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">nx</span><span class="o">.</span><span class="n">all_simple_paths</span><span class="p">(</span><span class="n">causal_graph</span><span class="p">,</span> <span class="n">exposure</span><span class="p">,</span> <span class="n">outcome</span><span class="p">))</span>
-
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">directed_paths</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="c1"># Step 1: There is a directed path from the exposures to the outcomes, and Z intercepts every such path.</span>
+        <span class="n">has_directed_path</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="k">for</span> <span class="n">exposure</span> <span class="ow">in</span> <span class="n">exposures</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">nx</span><span class="o">.</span><span class="n">all_simple_paths</span><span class="p">(</span><span class="n">causal_graph</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">exposure</span><span class="p">,</span> <span class="n">target</span><span class="o">=</span><span class="n">outcomes</span><span class="p">):</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="nb">set</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="o">&amp;</span> <span class="nb">set</span><span class="p">(</span><span class="n">Z</span><span class="p">):</span>
+                    <span class="k">return</span> <span class="kc">False</span>
+                <span class="n">has_directed_path</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">has_directed_path</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">False</span>
 
-        <span class="c1"># 1. Z intercepts all directed paths from X to Y</span>
-        <span class="n">unblocked_directed_paths</span> <span class="o">=</span> <span class="p">[</span><span class="n">path</span> <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">directed_paths</span> <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">zz</span> <span class="ow">in</span> <span class="n">path</span> <span class="k">for</span> <span class="n">zz</span> <span class="ow">in</span> <span class="n">Z</span><span class="p">)]</span>
-
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">unblocked_directed_paths</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="c1"># Step 2: There is no unblocked backdoor path from the exposures to Z.</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_valid_adjustment_set</span><span class="p">(</span><span class="n">causal_graph</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">exposures</span><span class="p">,</span> <span class="n">Y</span><span class="o">=</span><span class="n">Z</span><span class="p">,</span> <span class="n">Z</span><span class="o">=</span><span class="nb">set</span><span class="p">()):</span>
             <span class="k">return</span> <span class="kc">False</span>
 
-        <span class="c1"># 2. There is no backdoor path from X to Z.</span>
-        <span class="n">unblocked_backdoor_paths_X_Z</span> <span class="o">=</span> <span class="p">[</span>
-            <span class="n">zz</span> <span class="k">for</span> <span class="n">zz</span> <span class="ow">in</span> <span class="n">Z</span> <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_valid_adjustment_set</span><span class="p">(</span><span class="n">causal_graph</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">exposure</span><span class="p">,</span> <span class="n">Y</span><span class="o">=</span><span class="n">zz</span><span class="p">,</span> <span class="n">Z</span><span class="o">=</span><span class="nb">set</span><span class="p">())</span>
-        <span class="p">]</span>
-
-        <span class="k">if</span> <span class="n">unblocked_backdoor_paths_X_Z</span><span class="p">:</span>
-            <span class="k">return</span> <span class="kc">False</span>
-
-        <span class="c1"># 3. All back-door paths from Z to Y are blocked by X</span>
-        <span class="n">valid_backdoor_sets</span> <span class="o">=</span> <span class="p">[]</span>
-
-        <span class="k">for</span> <span class="n">zz</span> <span class="ow">in</span> <span class="n">Z</span><span class="p">:</span>
-            <span class="n">valid_backdoor_sets</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_is_valid_adjustment_set</span><span class="p">(</span><span class="n">causal_graph</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">zz</span><span class="p">,</span> <span class="n">Y</span><span class="o">=</span><span class="n">outcome</span><span class="p">,</span> <span class="n">Z</span><span class="o">=</span><span class="n">exposure</span><span class="p">))</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">valid_backdoor_sets</span><span class="p">):</span>
-            <span class="k">return</span> <span class="kc">False</span>
-
-        <span class="k">return</span> <span class="kc">True</span></div>
+        <span class="c1"># Step 3: The exposures block every backdoor path from Z to the outcomes.</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_valid_adjustment_set</span><span class="p">(</span><span class="n">causal_graph</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">Z</span><span class="p">,</span> <span class="n">Y</span><span class="o">=</span><span class="n">outcomes</span><span class="p">,</span> <span class="n">Z</span><span class="o">=</span><span class="n">exposures</span><span class="p">)</span></div>
 
 </pre></div>
 
