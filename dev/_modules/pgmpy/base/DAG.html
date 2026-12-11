@@ -1649,7 +1649,9 @@
 
 <div class="viewcode-block" id="DAG.minimal_dseparator">
 <a class="viewcode-back" href="../../../api/generated/base/pgmpy.base.DAG.html#pgmpy.base.DAG.minimal_dseparator">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">minimal_dseparator</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">start</span><span class="p">:</span> <span class="n">Hashable</span><span class="p">,</span> <span class="n">end</span><span class="p">:</span> <span class="n">Hashable</span><span class="p">,</span> <span class="n">include_latents</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="n">Hashable</span><span class="p">]:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">minimal_dseparator</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">start</span><span class="p">:</span> <span class="n">Hashable</span><span class="p">,</span> <span class="n">end</span><span class="p">:</span> <span class="n">Hashable</span><span class="p">,</span> <span class="n">include_latents</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">exclude</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Hashable</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="n">Hashable</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Finds the minimal d-separating set for `start` and `end`.</span>
 
@@ -1664,48 +1666,71 @@
 <span class="sd">        include_latents: boolean (default: False)</span>
 <span class="sd">            If true, latent variables are consider for minimal d-seperator.</span>
 
+<span class="sd">        exclude: iterable of nodes (default: ())</span>
+<span class="sd">            Nodes that can not be part of the d-separating set.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        set or None</span>
+<span class="sd">            A minimal d-separating set, or None if no d-separating set exists without the excluded nodes (and the</span>
+<span class="sd">            latent variables, unless `include_latents` is True).</span>
+
 <span class="sd">        Examples</span>
 <span class="sd">        --------</span>
 <span class="sd">        &gt;&gt;&gt; dag = DAG([("A", "B"), ("B", "C")])</span>
 <span class="sd">        &gt;&gt;&gt; dag.minimal_dseparator(start="A", end="C")</span>
 <span class="sd">        {'B'}</span>
+<span class="sd">        &gt;&gt;&gt; dag.minimal_dseparator(start="A", end="C", exclude={"B"}) is None</span>
+<span class="sd">        True</span>
 
 <span class="sd">        References</span>
 <span class="sd">        ----------</span>
-<span class="sd">        - :footcite:t:`tian_paz_pearl_1998` (Algorithm 4, page 10).</span>
+<span class="sd">        - :footcite:t:`vanderzander_2019`</span>
+<span class="sd">        - :footcite:t:`vanderzander_2020`</span>
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="p">(</span><span class="n">end</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">neighbors</span><span class="p">(</span><span class="n">start</span><span class="p">))</span> <span class="ow">or</span> <span class="p">(</span><span class="n">start</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">neighbors</span><span class="p">(</span><span class="n">end</span><span class="p">)):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"No possible separators because start and end are adjacent"</span><span class="p">)</span>
-        <span class="n">an_graph</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_ancestral_graph</span><span class="p">([</span><span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">])</span>
-        <span class="n">separator</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_parents</span><span class="p">([</span><span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">])</span>
+        <span class="n">ancestors</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_ancestors</span><span class="p">([</span><span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">])</span>
+        <span class="n">excluded</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">exclude</span><span class="p">)</span> <span class="k">if</span> <span class="n">include_latents</span> <span class="k">else</span> <span class="nb">set</span><span class="p">(</span><span class="n">exclude</span><span class="p">)</span> <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">latents</span><span class="p">)</span>
 
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">include_latents</span><span class="p">:</span>
-            <span class="c1"># If any of the parents were latents, take the latent's parent</span>
-            <span class="k">while</span> <span class="n">separator</span><span class="o">.</span><span class="n">intersection</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">latents</span><span class="p">):</span>
-                <span class="n">separator_copy</span> <span class="o">=</span> <span class="n">separator</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-                <span class="k">for</span> <span class="n">u</span> <span class="ow">in</span> <span class="n">separator</span><span class="p">:</span>
-                    <span class="k">if</span> <span class="n">u</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">latents</span><span class="p">:</span>
-                        <span class="n">separator_copy</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">u</span><span class="p">)</span>
-                        <span class="n">separator_copy</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">predecessors</span><span class="p">(</span><span class="n">u</span><span class="p">)))</span>
-                <span class="n">separator</span> <span class="o">=</span> <span class="n">separator_copy</span>
-
-        <span class="c1"># Remove the start and end nodes in case it reaches there while removing latents.</span>
-        <span class="n">separator</span><span class="o">.</span><span class="n">difference_update</span><span class="p">({</span><span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">})</span>
-
-        <span class="c1"># If the initial set is not able to d-separate, no d-separator is possible.</span>
-        <span class="k">if</span> <span class="n">an_graph</span><span class="o">.</span><span class="n">is_dconnected</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">,</span> <span class="n">observed</span><span class="o">=</span><span class="n">separator</span><span class="p">):</span>
+        <span class="c1"># The ancestors that are not excluded d-separate `start` and `end` whenever any set without the excluded nodes</span>
+        <span class="c1"># does. Keep the ones reachable from `start`; if `end` is reachable too, no d-separator is possible.</span>
+        <span class="n">separator</span> <span class="o">=</span> <span class="n">ancestors</span> <span class="o">-</span> <span class="n">excluded</span> <span class="o">-</span> <span class="p">{</span><span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">}</span>
+        <span class="n">reachable</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_moral_reachable</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">ancestors</span><span class="p">,</span> <span class="n">separator</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">end</span> <span class="ow">in</span> <span class="n">reachable</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">separator</span> <span class="o">&amp;=</span> <span class="n">reachable</span>
 
-        <span class="c1"># Go through the separator set, remove one element and check if it remains</span>
-        <span class="c1"># a dseparating set.</span>
-        <span class="n">minimal_separator</span> <span class="o">=</span> <span class="n">separator</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="c1"># Of these, keep the ones also reachable from `end`.</span>
+        <span class="k">return</span> <span class="n">separator</span> <span class="o">&amp;</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_moral_reachable</span><span class="p">(</span><span class="n">end</span><span class="p">,</span> <span class="n">ancestors</span><span class="p">,</span> <span class="n">separator</span><span class="p">)</span></div>
 
-        <span class="k">for</span> <span class="n">u</span> <span class="ow">in</span> <span class="n">separator</span><span class="p">:</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="n">an_graph</span><span class="o">.</span><span class="n">is_dconnected</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">,</span> <span class="n">observed</span><span class="o">=</span><span class="n">minimal_separator</span> <span class="o">-</span> <span class="p">{</span><span class="n">u</span><span class="p">}):</span>
-                <span class="n">minimal_separator</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">u</span><span class="p">)</span>
 
-        <span class="k">return</span> <span class="n">minimal_separator</span></div>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_get_moral_reachable</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">start</span><span class="p">:</span> <span class="n">Hashable</span><span class="p">,</span> <span class="n">ancestors</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="n">Hashable</span><span class="p">],</span> <span class="n">separator</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="n">Hashable</span><span class="p">]</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="n">Hashable</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Returns the nodes reachable from `start` in the moral graph of the subgraph on `ancestors`, along paths whose</span>
+<span class="sd">        intermediate nodes are not in `separator`.</span>
 
+<span class="sd">        Implements REACHABLE from van der Zander and Liśkiewicz (2020), which walks the DAG itself instead of building</span>
+<span class="sd">        the moral graph, so that it runs in time linear in the number of edges.</span>
+<span class="sd">        """</span>
+        <span class="c1"># A state is a node and whether it was entered from one of its parents. A node in `separator` blocks the path,</span>
+        <span class="c1"># except that entering it from a parent leads on to its other parents, i.e. along the moral edges between them.</span>
+        <span class="n">visited</span> <span class="o">=</span> <span class="p">{(</span><span class="n">start</span><span class="p">,</span> <span class="kc">False</span><span class="p">)}</span>
+        <span class="n">to_visit</span> <span class="o">=</span> <span class="p">[(</span><span class="n">start</span><span class="p">,</span> <span class="kc">False</span><span class="p">)]</span>
+        <span class="k">while</span> <span class="n">to_visit</span><span class="p">:</span>
+            <span class="n">node</span><span class="p">,</span> <span class="n">from_parent</span> <span class="o">=</span> <span class="n">to_visit</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">separator</span><span class="p">:</span>
+                <span class="n">next_states</span> <span class="o">=</span> <span class="p">[(</span><span class="n">parent</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span> <span class="k">for</span> <span class="n">parent</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_parents</span><span class="p">(</span><span class="n">node</span><span class="p">)]</span> <span class="k">if</span> <span class="n">from_parent</span> <span class="k">else</span> <span class="p">[]</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">next_states</span> <span class="o">=</span> <span class="p">[(</span><span class="n">parent</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span> <span class="k">for</span> <span class="n">parent</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_parents</span><span class="p">(</span><span class="n">node</span><span class="p">)]</span>
+                <span class="n">next_states</span> <span class="o">+=</span> <span class="p">[(</span><span class="n">child</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span> <span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_children</span><span class="p">(</span><span class="n">node</span><span class="p">)</span> <span class="k">if</span> <span class="n">child</span> <span class="ow">in</span> <span class="n">ancestors</span><span class="p">]</span>
+            <span class="k">for</span> <span class="n">state</span> <span class="ow">in</span> <span class="n">next_states</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">state</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">visited</span><span class="p">:</span>
+                    <span class="n">visited</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
+                    <span class="n">to_visit</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">{</span><span class="n">node</span> <span class="k">for</span> <span class="n">node</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">visited</span><span class="p">}</span>
 
 <div class="viewcode-block" id="DAG.get_markov_blanket">
 <a class="viewcode-back" href="../../../api/generated/base/pgmpy.base.DAG.html#pgmpy.base.DAG.get_markov_blanket">[docs]</a>
@@ -1868,6 +1893,117 @@
 
         <span class="n">ancestors_list</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">nodes</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">ancestors_list</span></div>
+
+
+<div class="viewcode-block" id="DAG.get_possible_descendants">
+<a class="viewcode-back" href="../../../api/generated/base/pgmpy.base.DAG.html#pgmpy.base.DAG.get_possible_descendants">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_possible_descendants</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">nodes</span><span class="p">:</span> <span class="n">Hashable</span> <span class="o">|</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Hashable</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="n">Hashable</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Returns the descendants of `nodes`, including `nodes`.</span>
+
+<span class="sd">        In a DAG every possible descendant is a descendant. This matches</span>
+<span class="sd">        :meth:`pgmpy.base.PDAG.get_possible_descendants` for the other graph classes.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        nodes : Hashable or iterable of Hashable</span>
+<span class="sd">            A single node, or a list/set of nodes; descendants are unioned over the collection.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        &gt;&gt;&gt; from pgmpy.base import DAG</span>
+<span class="sd">        &gt;&gt;&gt; dag = DAG([("A", "B"), ("B", "C"), ("D", "C")])</span>
+<span class="sd">        &gt;&gt;&gt; sorted(dag.get_possible_descendants("A"))</span>
+<span class="sd">        ['A', 'B', 'C']</span>
+<span class="sd">        """</span>
+        <span class="n">nodes</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">nodes</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">nodes</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">set</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">))</span> <span class="k">else</span> <span class="p">[</span><span class="n">nodes</span><span class="p">]</span>
+        <span class="n">descendants</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">nodes</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">nodes</span><span class="p">:</span>
+            <span class="n">descendants</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">nx</span><span class="o">.</span><span class="n">descendants</span><span class="p">(</span><span class="n">G</span><span class="o">=</span><span class="bp">self</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">node</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">descendants</span></div>
+
+
+<div class="viewcode-block" id="DAG.get_proper_causal_path_nodes">
+<a class="viewcode-back" href="../../../api/generated/base/pgmpy.base.DAG.html#pgmpy.base.DAG.get_proper_causal_path_nodes">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_proper_causal_path_nodes</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">exposures</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Hashable</span><span class="p">],</span> <span class="n">outcomes</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Hashable</span><span class="p">]</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="n">Hashable</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Returns the nodes, other than `exposures`, on proper causal paths from `exposures` to `outcomes`.</span>
+
+<span class="sd">        A proper causal path is a directed path from an exposure to an outcome with no other exposure on it.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        exposures : iterable of Hashable</span>
+<span class="sd">            The exposure variables.</span>
+
+<span class="sd">        outcomes : iterable of Hashable</span>
+<span class="sd">            The outcome variables.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        &gt;&gt;&gt; from pgmpy.base import DAG</span>
+<span class="sd">        &gt;&gt;&gt; dag = DAG([("X", "M"), ("M", "Y"), ("X", "W"), ("Z", "X"), ("Z", "Y")])</span>
+<span class="sd">        &gt;&gt;&gt; sorted(dag.get_proper_causal_path_nodes(exposures=["X"], outcomes=["Y"]))</span>
+<span class="sd">        ['M', 'Y']</span>
+
+<span class="sd">        References</span>
+<span class="sd">        ----------</span>
+<span class="sd">        - :footcite:t:`vanderzander_2019`</span>
+<span class="sd">        """</span>
+        <span class="n">exposures</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">exposures</span><span class="p">)</span>
+        <span class="n">outcomes</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">outcomes</span><span class="p">)</span>
+
+        <span class="c1"># Step 1: Find the nodes that the exposures reach without entering another exposure.</span>
+        <span class="n">visited</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">exposures</span><span class="p">)</span>
+        <span class="n">frontier</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">exposures</span><span class="p">)</span>
+        <span class="k">while</span> <span class="n">frontier</span><span class="p">:</span>
+            <span class="n">node</span> <span class="o">=</span> <span class="n">frontier</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+            <span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">successors</span><span class="p">(</span><span class="n">node</span><span class="p">):</span>
+                <span class="k">if</span> <span class="n">child</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">visited</span><span class="p">:</span>
+                    <span class="n">visited</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">child</span><span class="p">)</span>
+                    <span class="n">frontier</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">child</span><span class="p">)</span>
+        <span class="n">descendants</span> <span class="o">=</span> <span class="n">visited</span> <span class="o">-</span> <span class="n">exposures</span>
+
+        <span class="c1"># Step 2: Find the nodes that reach the outcomes without leaving an exposure.</span>
+        <span class="n">visited</span> <span class="o">=</span> <span class="n">exposures</span> <span class="o">|</span> <span class="n">outcomes</span>
+        <span class="n">frontier</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">outcomes</span><span class="p">)</span>
+        <span class="k">while</span> <span class="n">frontier</span><span class="p">:</span>
+            <span class="n">node</span> <span class="o">=</span> <span class="n">frontier</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+            <span class="k">for</span> <span class="n">parent</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">predecessors</span><span class="p">(</span><span class="n">node</span><span class="p">):</span>
+                <span class="k">if</span> <span class="n">parent</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">visited</span><span class="p">:</span>
+                    <span class="n">visited</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">parent</span><span class="p">)</span>
+                    <span class="n">frontier</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">parent</span><span class="p">)</span>
+        <span class="n">ancestors</span> <span class="o">=</span> <span class="n">visited</span> <span class="o">-</span> <span class="n">exposures</span>
+
+        <span class="k">return</span> <span class="n">descendants</span> <span class="o">&amp;</span> <span class="n">ancestors</span></div>
+
+
+<div class="viewcode-block" id="DAG.is_amenable">
+<a class="viewcode-back" href="../../../api/generated/base/pgmpy.base.DAG.html#pgmpy.base.DAG.is_amenable">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">is_amenable</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">exposures</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Hashable</span><span class="p">],</span> <span class="n">outcomes</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Hashable</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Checks if every proper causal path from `exposures` to `outcomes` starts with a visible directed edge.</span>
+
+<span class="sd">        Every DAG is amenable, so this always returns True. This matches :meth:`pgmpy.base.PDAG.is_amenable` for the</span>
+<span class="sd">        other graph classes.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        exposures : iterable of Hashable</span>
+<span class="sd">            The exposure variables.</span>
+
+<span class="sd">        outcomes : iterable of Hashable</span>
+<span class="sd">            The outcome variables.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        &gt;&gt;&gt; from pgmpy.base import DAG</span>
+<span class="sd">        &gt;&gt;&gt; DAG([("X", "Y")]).is_amenable(exposures=["X"], outcomes=["Y"])</span>
+<span class="sd">        True</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="kc">True</span></div>
 
 
 <div class="viewcode-block" id="DAG.to_pdag">
@@ -2541,7 +2677,9 @@
 <a class="viewcode-back" href="../../../api/generated/base/pgmpy.base.DAG.html#pgmpy.base.DAG.copy">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">copy</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Returns a copy of the DAG object."""</span>
-        <span class="n">dag</span> <span class="o">=</span> <span class="n">DAG</span><span class="p">(</span><span class="n">ebunch</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">edges</span><span class="p">())</span>
+        <span class="c1"># Edges are added after construction to skip the constructor's cycle check, which a copy of a DAG always passes.</span>
+        <span class="n">dag</span> <span class="o">=</span> <span class="n">DAG</span><span class="p">()</span>
+        <span class="n">dag</span><span class="o">.</span><span class="n">add_edges_from</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">edges</span><span class="p">())</span>
         <span class="n">dag</span><span class="o">.</span><span class="n">add_nodes_from</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="p">())</span>
 
         <span class="k">for</span> <span class="n">role</span><span class="p">,</span> <span class="nb">vars</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_role_dict</span><span class="p">()</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
