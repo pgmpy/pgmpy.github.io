@@ -1895,8 +1895,8 @@
 <span class="sd">            do(Y), Z)`.</span>
 
 <span class="sd">        adjustment_set: str or list (default=None)</span>
-<span class="sd">            Specifies the adjustment set to use. If None, uses the parents of the</span>
-<span class="sd">            do variables as the adjustment set.</span>
+<span class="sd">            Specifies the adjustment set to use. If None, computes the query on the</span>
+<span class="sd">            mutilated model `model.do(do)` instead of using an adjustment formula.</span>
 
 <span class="sd">        inference_algo: str or pgmpy.inference.Inference instance</span>
 <span class="sd">            The inference algorithm to use to compute the probability values.</span>
@@ -1964,21 +1964,22 @@
                 <span class="sa">f</span><span class="s2">"instance of pgmpy.inference.Inference. Got: </span><span class="si">{</span><span class="n">inference_algo</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span>
 
-        <span class="c1"># Step 2: Check if adjustment set is provided, otherwise try calculating it.</span>
+        <span class="c1"># Step 2: If no do variable specified, do a normal probabilistic inference.</span>
+        <span class="k">if</span> <span class="n">do</span> <span class="o">==</span> <span class="p">{}:</span>
+            <span class="k">return</span> <span class="n">inference_algo</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="p">)</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="n">variables</span><span class="o">=</span><span class="n">variables</span><span class="p">,</span> <span class="n">evidence</span><span class="o">=</span><span class="n">evidence</span><span class="p">,</span> <span class="n">show_progress</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+
+        <span class="c1"># Step 3.1: If no adjustment set is provided, do a normal probabilistic</span>
+        <span class="c1">#           inference on the mutilated model.</span>
         <span class="k">if</span> <span class="n">adjustment_set</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">do_vars</span> <span class="o">=</span> <span class="p">[</span><span class="n">var</span> <span class="k">for</span> <span class="n">var</span><span class="p">,</span> <span class="n">state</span> <span class="ow">in</span> <span class="n">do</span><span class="o">.</span><span class="n">items</span><span class="p">()]</span>
-            <span class="n">adjustment_set</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">get_parents</span><span class="p">(</span><span class="n">do_vars</span><span class="p">)</span>
-            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">adjustment_set</span><span class="o">.</span><span class="n">intersection</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">latents</span><span class="p">))</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Not all parents of do variables are observed. Please specify an adjustment set."</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">inference_algo</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">do</span><span class="p">(</span><span class="n">nodes</span><span class="o">=</span><span class="n">do</span><span class="p">))</span><span class="o">.</span><span class="n">query</span><span class="p">(</span>
+                <span class="n">variables</span><span class="o">=</span><span class="n">variables</span><span class="p">,</span> <span class="n">evidence</span><span class="o">=</span><span class="n">evidence</span><span class="p">,</span> <span class="n">show_progress</span><span class="o">=</span><span class="kc">False</span>
+            <span class="p">)</span>
 
         <span class="n">infer</span> <span class="o">=</span> <span class="n">inference_algo</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="p">)</span>
 
-        <span class="c1"># Step 3.1: If no do variable specified, do a normal probabilistic inference.</span>
-        <span class="k">if</span> <span class="n">do</span> <span class="o">==</span> <span class="p">{}:</span>
-            <span class="k">return</span> <span class="n">infer</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="n">variables</span><span class="p">,</span> <span class="n">evidence</span><span class="p">,</span> <span class="n">show_progress</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
         <span class="c1"># Step 3.2: If no adjustment is required, do a normal probabilistic</span>
         <span class="c1">#           inference with do variables as the evidence.</span>
-        <span class="k">elif</span> <span class="nb">len</span><span class="p">(</span><span class="n">adjustment_set</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">adjustment_set</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="n">evidence</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">evidence</span><span class="p">,</span> <span class="o">**</span><span class="n">do</span><span class="p">}</span>
             <span class="k">return</span> <span class="n">infer</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="n">variables</span><span class="p">,</span> <span class="n">evidence</span><span class="p">,</span> <span class="n">show_progress</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 
