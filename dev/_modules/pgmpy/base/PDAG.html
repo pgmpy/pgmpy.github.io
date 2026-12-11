@@ -880,6 +880,7 @@
                   
   <h1>Source code for pgmpy.base.PDAG</h1><div class="highlight"><pre>
 <span></span><span class="kn">import</span><span class="w"> </span><span class="nn">itertools</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Hashable</span><span class="p">,</span> <span class="n">Iterable</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">networkx</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nx</span>
@@ -996,6 +997,88 @@
                     <span class="k">return</span> <span class="kc">True</span>
                 <span class="n">visited</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">child</span><span class="p">)</span>
                 <span class="n">stack</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">child</span><span class="p">)</span>
+        <span class="k">return</span> <span class="kc">False</span></div>
+
+
+<div class="viewcode-block" id="PDAG.is_dconnected">
+<a class="viewcode-back" href="../../../api/generated/base/pgmpy.base.PDAG.html#pgmpy.base.PDAG.is_dconnected">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">is_dconnected</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">start</span><span class="p">:</span> <span class="n">Hashable</span><span class="p">,</span> <span class="n">end</span><span class="p">:</span> <span class="n">Hashable</span><span class="p">,</span> <span class="n">observed</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Hashable</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Returns True if `start` and `end` are d-connected given `observed` in every DAG that the PDAG represents.</span>
+
+<span class="sd">        The PDAG must be a CPDAG or a maximally oriented PDAG, whose DAGs all have the same d-separations. These are</span>
+<span class="sd">        read from the PDAG along definite-status paths: every node on the path is a collider (``a -&gt; w &lt;- b``) or a</span>
+<span class="sd">        definite non-collider (``a &lt;- w``, ``w -&gt; b``, or ``a -- w -- b`` with ``a`` and ``b`` not adjacent).</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        start, end : Hashable</span>
+<span class="sd">            The nodes between which to check the d-connection.</span>
+
+<span class="sd">        observed : iterable, optional</span>
+<span class="sd">            The nodes to condition on.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        &gt;&gt;&gt; from pgmpy.base import PDAG</span>
+<span class="sd">        &gt;&gt;&gt; pdag = PDAG(edge_list=[("A", "B", "--"), ("B", "C", "--"), ("C", "D", "-&gt;"), ("E", "D", "-&gt;")])</span>
+<span class="sd">        &gt;&gt;&gt; pdag.is_dconnected(start="A", end="C")</span>
+<span class="sd">        True</span>
+<span class="sd">        &gt;&gt;&gt; pdag.is_dconnected(start="A", end="C", observed=["B"])</span>
+<span class="sd">        False</span>
+<span class="sd">        &gt;&gt;&gt; pdag.is_dconnected(start="A", end="E")</span>
+<span class="sd">        False</span>
+<span class="sd">        &gt;&gt;&gt; pdag.is_dconnected(start="A", end="E", observed=["D"])</span>
+<span class="sd">        True</span>
+
+<span class="sd">        References</span>
+<span class="sd">        ----------</span>
+<span class="sd">        - :footcite:t:`perkovic_2017`</span>
+<span class="sd">        """</span>
+        <span class="n">observed</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span> <span class="k">if</span> <span class="n">observed</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">set</span><span class="p">(</span><span class="n">observed</span><span class="p">)</span>
+        <span class="n">observed_ancestors</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_ancestors</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">observed</span><span class="p">))</span>
+
+        <span class="c1"># Step 1: An observed node is d-connected to no node, and an unobserved node is d-connected to itself.</span>
+        <span class="k">if</span> <span class="n">start</span> <span class="ow">in</span> <span class="n">observed</span> <span class="ow">or</span> <span class="n">end</span> <span class="ow">in</span> <span class="n">observed</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="k">if</span> <span class="n">start</span> <span class="o">==</span> <span class="n">end</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">True</span>
+
+        <span class="c1"># Step 2: Start from every edge out of `start`. A state (a, w) is a path that ends with the edge a - w.</span>
+        <span class="n">visited</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+        <span class="n">to_visit</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">neighbor</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_neighbors</span><span class="p">(</span><span class="n">start</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">neighbor</span> <span class="o">==</span> <span class="n">end</span><span class="p">:</span>
+                <span class="k">return</span> <span class="kc">True</span>
+            <span class="n">visited</span><span class="o">.</span><span class="n">add</span><span class="p">((</span><span class="n">start</span><span class="p">,</span> <span class="n">neighbor</span><span class="p">))</span>
+            <span class="n">to_visit</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">start</span><span class="p">,</span> <span class="n">neighbor</span><span class="p">))</span>
+
+        <span class="c1"># Step 3: Extend a path a - w with an edge w - b if w is a collider with a descendant in `observed`, or a</span>
+        <span class="c1">#         definite non-collider not in `observed`.</span>
+        <span class="k">while</span> <span class="n">to_visit</span><span class="p">:</span>
+            <span class="n">a</span><span class="p">,</span> <span class="n">w</span> <span class="o">=</span> <span class="n">to_visit</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+            <span class="n">parents</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_parents</span><span class="p">(</span><span class="n">w</span><span class="p">)</span>
+            <span class="n">children</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_children</span><span class="p">(</span><span class="n">w</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_neighbors</span><span class="p">(</span><span class="n">w</span><span class="p">):</span>
+                <span class="k">if</span> <span class="n">b</span> <span class="o">==</span> <span class="n">a</span><span class="p">:</span>
+                    <span class="k">continue</span>
+                <span class="k">if</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">parents</span> <span class="ow">and</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">parents</span><span class="p">:</span>
+                    <span class="n">is_open</span> <span class="o">=</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">observed_ancestors</span>
+                <span class="k">elif</span> <span class="p">(</span>
+                    <span class="n">a</span> <span class="ow">in</span> <span class="n">children</span>
+                    <span class="ow">or</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">children</span>
+                    <span class="ow">or</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">has_edge</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">w</span><span class="p">,</span> <span class="s2">"--"</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_edge</span><span class="p">(</span><span class="n">w</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="s2">"--"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_edge</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">))</span>
+                <span class="p">):</span>
+                    <span class="n">is_open</span> <span class="o">=</span> <span class="n">w</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">observed</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">is_open</span> <span class="o">=</span> <span class="kc">False</span>
+
+                <span class="k">if</span> <span class="n">is_open</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">b</span> <span class="o">==</span> <span class="n">end</span><span class="p">:</span>
+                        <span class="k">return</span> <span class="kc">True</span>
+                    <span class="k">if</span> <span class="p">(</span><span class="n">w</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">visited</span><span class="p">:</span>
+                        <span class="n">visited</span><span class="o">.</span><span class="n">add</span><span class="p">((</span><span class="n">w</span><span class="p">,</span> <span class="n">b</span><span class="p">))</span>
+                        <span class="n">to_visit</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">w</span><span class="p">,</span> <span class="n">b</span><span class="p">))</span>
         <span class="k">return</span> <span class="kc">False</span></div>
 
 

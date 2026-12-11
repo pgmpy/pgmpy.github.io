@@ -934,20 +934,11 @@
 <dt class="sig sig-object py" id="pgmpy.metrics.CorrelationScore">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">pgmpy.metrics.</span></span><span class="sig-name descname"><span class="pre">CorrelationScore</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ci_test</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">score</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">f1_score&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">significance_level</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.05</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">return_summary</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../_modules/pgmpy/metrics/correlation_score.html#CorrelationScore"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pgmpy.metrics.CorrelationScore" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">BaseUnsupervisedMetric</span></code></p>
-<p>Score to compute how well the model structure represents the correlations
-in the data. The model doesn’t need to be parameterized for this score.</p>
-<p>A Bayesian Network or DAG has d-connection property which can be used to
-determine which variables are correlated according to the model. This
-function uses this d-connection/d-separation property to compare the model
-with variable correlations in a given dataset. For every pair of variables
-in the dataset, a correlation test (specified by <cite>test</cite> argument) is done.
-We say that any two variables are correlated if the test’s p-value &lt;
-significance_level. The same pair of variables are then tested whether they
-are d-connected in the network structure or not. Finally, a metric specified
-by <cite>score</cite> is computed by using the correlation test as the true value and
-d-connections as predicted values.</p>
-<p>Absence of correlation/d-separation is considered as the positive class for
-computing the metrics.</p>
+<p>Scores how well the d-connections in a graph match the correlations in the data.</p>
+<p>For every pair of variables, <cite>ci_test</cite> tests for correlation (p-value &lt; <cite>significance_level</cite>) and the graph is
+checked for d-connection. <cite>score</cite> compares the two, with correlation as the true values and d-connection as the
+predicted values: with the default F1 score, correlated pairs should be d-connected. The graph can be a DAG,
+Bayesian network or CPDAG, and needs no parameters.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
@@ -959,9 +950,10 @@ A function with the signature fun(X, Y, Z, data) can also be passed which
 returns True for uncorrelated and False otherwise.</p>
 </dd>
 <dt><strong>significance_level: float</strong></dt><dd><p>A value between 0 and 1. If p_value &lt; significance_level, the variables are
-considered uncorrelated.</p>
+considered correlated.</p>
 </dd>
-<dt><strong>score: fun (default: f1-score)</strong></dt><dd><p>Any classification scoring metric from scikit-learn.
+<dt><strong>score: fun (default: f1-score)</strong></dt><dd><p>Any classification scoring metric from scikit-learn, called with the true and
+predicted values described above.
 <a class="reference external" href="https://scikit-learn.org/stable/modules/classes.html#classification-metrics">https://scikit-learn.org/stable/modules/classes.html#classification-metrics</a></p>
 </dd>
 <dt><strong>return_summary: boolean (default: False)</strong></dt><dd><p>If True, returns a dataframe with details for each of the conditions checked.</p>
@@ -970,7 +962,7 @@ considered uncorrelated.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>The specified metric: float</dt><dd><p>The metric specified by the <cite>score</cite> argument. By defaults returns the f1-score.</p>
+<dt>The specified metric: float</dt><dd><p>The metric specified by the <cite>score</cite> argument. By default, the F1 score of correlation.</p>
 </dd>
 </dl>
 </dd>
@@ -984,14 +976,14 @@ considered uncorrelated.</p>
 <span class="gp">... </span>    <span class="n">ci_test</span><span class="o">=</span><span class="s2">"chi_square"</span><span class="p">,</span> <span class="n">significance_level</span><span class="o">=</span><span class="mf">0.05</span><span class="p">,</span> <span class="n">return_summary</span><span class="o">=</span><span class="kc">False</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">scorer</span><span class="p">(</span><span class="n">X</span><span class="o">=</span><span class="n">data</span><span class="p">,</span> <span class="n">causal_graph</span><span class="o">=</span><span class="n">alarm</span><span class="p">)</span>
-<span class="go">0.9252948885976409</span>
+<span class="go">0.8998242530755711</span>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">scorer</span> <span class="o">=</span> <span class="n">CorrelationScore</span><span class="p">(</span>
 <span class="gp">... </span>    <span class="n">ci_test</span><span class="o">=</span><span class="s2">"chi_square"</span><span class="p">,</span> <span class="n">significance_level</span><span class="o">=</span><span class="mf">0.05</span><span class="p">,</span> <span class="n">return_summary</span><span class="o">=</span><span class="kc">True</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">scorer</span><span class="p">(</span><span class="n">X</span><span class="o">=</span><span class="n">data</span><span class="p">,</span> <span class="n">causal_graph</span><span class="o">=</span><span class="n">alarm</span><span class="p">)</span><span class="o">.</span><span class="n">head</span><span class="p">()</span>
-<span class="go">    var1            var2  stat_test  d_connected</span>
+<span class="go">    var1            var2  stat_test  d_separated</span>
 <span class="go">0   HISTORY          CVP      False        False</span>
 <span class="go">1   HISTORY         PCWP      False        False</span>
 <span class="go">2   HISTORY  HYPOVOLEMIA       True         True</span>

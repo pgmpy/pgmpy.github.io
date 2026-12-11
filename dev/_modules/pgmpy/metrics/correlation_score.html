@@ -884,7 +884,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.metrics</span><span class="w"> </span><span class="kn">import</span> <span class="n">f1_score</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">DAG</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">DAG</span><span class="p">,</span> <span class="n">PDAG</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.ci_tests</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_ci_test</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.metrics</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseUnsupervisedMetric</span>
 
@@ -893,22 +893,12 @@
 <a class="viewcode-back" href="../../../api/generated/metrics/pgmpy.metrics.CorrelationScore.html#pgmpy.metrics.CorrelationScore">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">CorrelationScore</span><span class="p">(</span><span class="n">BaseUnsupervisedMetric</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
-<span class="sd">    Score to compute how well the model structure represents the correlations</span>
-<span class="sd">    in the data. The model doesn't need to be parameterized for this score.</span>
+<span class="sd">    Scores how well the d-connections in a graph match the correlations in the data.</span>
 
-<span class="sd">    A Bayesian Network or DAG has d-connection property which can be used to</span>
-<span class="sd">    determine which variables are correlated according to the model. This</span>
-<span class="sd">    function uses this d-connection/d-separation property to compare the model</span>
-<span class="sd">    with variable correlations in a given dataset. For every pair of variables</span>
-<span class="sd">    in the dataset, a correlation test (specified by `test` argument) is done.</span>
-<span class="sd">    We say that any two variables are correlated if the test's p-value &lt;</span>
-<span class="sd">    significance_level. The same pair of variables are then tested whether they</span>
-<span class="sd">    are d-connected in the network structure or not. Finally, a metric specified</span>
-<span class="sd">    by `score` is computed by using the correlation test as the true value and</span>
-<span class="sd">    d-connections as predicted values.</span>
-
-<span class="sd">    Absence of correlation/d-separation is considered as the positive class for</span>
-<span class="sd">    computing the metrics.</span>
+<span class="sd">    For every pair of variables, `ci_test` tests for correlation (p-value &lt; `significance_level`) and the graph is</span>
+<span class="sd">    checked for d-connection. `score` compares the two, with correlation as the true values and d-connection as the</span>
+<span class="sd">    predicted values: with the default F1 score, correlated pairs should be d-connected. The graph can be a DAG,</span>
+<span class="sd">    Bayesian network or CPDAG, and needs no parameters.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -922,10 +912,11 @@
 
 <span class="sd">    significance_level: float</span>
 <span class="sd">        A value between 0 and 1. If p_value &lt; significance_level, the variables are</span>
-<span class="sd">        considered uncorrelated.</span>
+<span class="sd">        considered correlated.</span>
 
 <span class="sd">    score: fun (default: f1-score)</span>
-<span class="sd">        Any classification scoring metric from scikit-learn.</span>
+<span class="sd">        Any classification scoring metric from scikit-learn, called with the true and</span>
+<span class="sd">        predicted values described above.</span>
 <span class="sd">        https://scikit-learn.org/stable/modules/classes.html#classification-metrics</span>
 
 <span class="sd">    return_summary: boolean (default: False)</span>
@@ -934,7 +925,7 @@
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    The specified metric: float</span>
-<span class="sd">        The metric specified by the `score` argument. By defaults returns the f1-score.</span>
+<span class="sd">        The metric specified by the `score` argument. By default, the F1 score of correlation.</span>
 
 <span class="sd">    Examples</span>
 <span class="sd">    --------</span>
@@ -946,13 +937,13 @@
 <span class="sd">    ...     ci_test="chi_square", significance_level=0.05, return_summary=False</span>
 <span class="sd">    ... )</span>
 <span class="sd">    &gt;&gt;&gt; scorer(X=data, causal_graph=alarm)</span>
-<span class="sd">    0.9252948885976409</span>
+<span class="sd">    0.8998242530755711</span>
 
 <span class="sd">    &gt;&gt;&gt; scorer = CorrelationScore(</span>
 <span class="sd">    ...     ci_test="chi_square", significance_level=0.05, return_summary=True</span>
 <span class="sd">    ... )</span>
 <span class="sd">    &gt;&gt;&gt; scorer(X=data, causal_graph=alarm).head()  # doctest: +NORMALIZE_WHITESPACE</span>
-<span class="sd">        var1            var2  stat_test  d_connected</span>
+<span class="sd">        var1            var2  stat_test  d_separated</span>
 <span class="sd">    0   HISTORY          CVP      False        False</span>
 <span class="sd">    1   HISTORY         PCWP      False        False</span>
 <span class="sd">    2   HISTORY  HYPOVOLEMIA       True         True</span>
@@ -963,7 +954,7 @@
     <span class="n">_tags</span> <span class="o">=</span> <span class="p">{</span>
         <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"correlation_score"</span><span class="p">,</span>
         <span class="s2">"default_for"</span><span class="p">:</span> <span class="s2">"unsupervised"</span><span class="p">,</span>
-        <span class="s2">"supported_graph_types"</span><span class="p">:</span> <span class="p">[</span><span class="n">DAG</span><span class="p">],</span>
+        <span class="s2">"supported_graph_types"</span><span class="p">:</span> <span class="p">[</span><span class="n">DAG</span><span class="p">,</span> <span class="n">PDAG</span><span class="p">],</span>
         <span class="s2">"output_type"</span><span class="p">:</span> <span class="s2">"scalar"</span><span class="p">,</span>
         <span class="s2">"lower_is_better"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
     <span class="p">}</span>
@@ -1006,14 +997,14 @@
                 <span class="n">Z</span><span class="o">=</span><span class="p">[],</span>
                 <span class="n">significance_level</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">significance_level</span><span class="p">,</span>
             <span class="p">)</span>
-            <span class="n">d_connected</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">causal_graph</span><span class="o">.</span><span class="n">is_dconnected</span><span class="p">(</span><span class="n">start</span><span class="o">=</span><span class="n">i</span><span class="p">,</span> <span class="n">end</span><span class="o">=</span><span class="n">j</span><span class="p">)</span>
+            <span class="n">d_separated</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">causal_graph</span><span class="o">.</span><span class="n">is_dconnected</span><span class="p">(</span><span class="n">start</span><span class="o">=</span><span class="n">i</span><span class="p">,</span> <span class="n">end</span><span class="o">=</span><span class="n">j</span><span class="p">)</span>
 
             <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="p">{</span>
                     <span class="s2">"var1"</span><span class="p">:</span> <span class="n">i</span><span class="p">,</span>
                     <span class="s2">"var2"</span><span class="p">:</span> <span class="n">j</span><span class="p">,</span>
                     <span class="s2">"stat_test"</span><span class="p">:</span> <span class="n">test_result</span><span class="p">,</span>
-                    <span class="s2">"d_connected"</span><span class="p">:</span> <span class="n">d_connected</span><span class="p">,</span>
+                    <span class="s2">"d_separated"</span><span class="p">:</span> <span class="n">d_separated</span><span class="p">,</span>
                 <span class="p">}</span>
             <span class="p">)</span>
 
@@ -1023,7 +1014,7 @@
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">return_summary</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">results</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">score</span><span class="p">(</span><span class="n">y_true</span><span class="o">=</span><span class="n">results</span><span class="p">[</span><span class="s2">"stat_test"</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="p">,</span> <span class="n">y_pred</span><span class="o">=</span><span class="n">results</span><span class="p">[</span><span class="s2">"d_connected"</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="p">)</span></div>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">score</span><span class="p">(</span><span class="n">y_true</span><span class="o">=~</span><span class="n">results</span><span class="p">[</span><span class="s2">"stat_test"</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="p">,</span> <span class="n">y_pred</span><span class="o">=~</span><span class="n">results</span><span class="p">[</span><span class="s2">"d_separated"</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="p">)</span></div>
 
 </pre></div>
 

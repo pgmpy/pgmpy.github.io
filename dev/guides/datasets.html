@@ -1003,8 +1003,28 @@ filter on:</p>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">ground_truth</span></code></strong>: The true causal graph, if the dataset has one. Use it with supervised metrics.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">expert_knowledge</span></code></strong>: Domain constraints, if the dataset has them. Use them with discovery
 algorithms.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">interventions</span></code></strong>: For interventional datasets, the interventions applied to each row of <code class="docutils literal notranslate"><span class="pre">data</span></code>.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">tags</span></code></strong>: A dictionary with the properties of the dataset.</p></li>
 </ul>
+<p>The Sachs datasets with interventions (<code class="docutils literal notranslate"><span class="pre">sachs_mixed</span></code>, <code class="docutils literal notranslate"><span class="pre">sachs_continuous_jittered</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">sachs_continuous_jittered_logscale</span></code>) have one indicator column per intervention, and their
+<code class="docutils literal notranslate"><span class="pre">expert_knowledge</span></code> places the indicators in a tier before the proteins. Join <code class="docutils literal notranslate"><span class="pre">interventions</span></code> to
+<code class="docutils literal notranslate"><span class="pre">data</span></code> before fitting, and remove the indicators from the learned graph before comparing it with
+<code class="docutils literal notranslate"><span class="pre">ground_truth</span></code>, which has only the proteins:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.causal_discovery</span><span class="w"> </span><span class="kn">import</span> <span class="n">PC</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_dataset</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.metrics</span><span class="w"> </span><span class="kn">import</span> <span class="n">SHD</span>
+
+<span class="n">dataset</span> <span class="o">=</span> <span class="n">load_dataset</span><span class="p">(</span><span class="s2">"sachs_mixed"</span><span class="p">)</span>
+<span class="n">X</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">concat</span><span class="p">([</span><span class="n">dataset</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="n">dataset</span><span class="o">.</span><span class="n">interventions</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="n">est</span> <span class="o">=</span> <span class="n">PC</span><span class="p">(</span><span class="n">expert_knowledge</span><span class="o">=</span><span class="n">dataset</span><span class="o">.</span><span class="n">expert_knowledge</span><span class="p">,</span> <span class="n">return_type</span><span class="o">=</span><span class="s2">"dag"</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+
+<span class="n">proteins</span> <span class="o">=</span> <span class="n">est</span><span class="o">.</span><span class="n">causal_graph_</span><span class="o">.</span><span class="n">subgraph</span><span class="p">(</span><span class="n">dataset</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">columns</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+<span class="n">SHD</span><span class="p">()</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="n">true_causal_graph</span><span class="o">=</span><span class="n">dataset</span><span class="o">.</span><span class="n">ground_truth</span><span class="p">,</span> <span class="n">est_causal_graph</span><span class="o">=</span><span class="n">proteins</span><span class="p">)</span>
+</pre></div>
+</div>
 </section>
 <section id="available-datasets">
 <h2>Available Datasets<a class="headerlink" href="#available-datasets" title="Link to this heading">#</a></h2>
@@ -1052,7 +1072,7 @@ gives the number of samples that you request.</p>
 <td><p>Mixed</p></td>
 <td></td>
 <td><p>✓</p></td>
-<td></td>
+<td><p>✓</p></td>
 <td></td>
 <td></td>
 </tr>
@@ -1381,7 +1401,7 @@ gives the number of samples that you request.</p>
 <td><p>7,466</p></td>
 <td><p>Continuous</p></td>
 <td><p>✓</p></td>
-<td><p>✓</p></td>
+<td></td>
 <td></td>
 <td></td>
 <td></td>
@@ -1411,7 +1431,7 @@ gives the number of samples that you request.</p>
 <td><p>7,466</p></td>
 <td><p>Continuous</p></td>
 <td><p>✓</p></td>
-<td><p>✓</p></td>
+<td></td>
 <td></td>
 <td></td>
 <td></td>
@@ -1421,7 +1441,7 @@ gives the number of samples that you request.</p>
 <td><p>5,400</p></td>
 <td><p>Discrete</p></td>
 <td><p>✓</p></td>
-<td><p>✓</p></td>
+<td></td>
 <td></td>
 <td></td>
 <td></td>
