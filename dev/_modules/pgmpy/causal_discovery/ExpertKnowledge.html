@@ -883,7 +883,7 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseEstimator</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">PDAG</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">PAG</span><span class="p">,</span> <span class="n">PDAG</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.ci_tests</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_ci_test</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pgmpy.utils._warnings</span><span class="w"> </span><span class="kn">import</span> <span class="n">_warn_external</span>
 
@@ -1200,54 +1200,85 @@
 
 <div class="viewcode-block" id="ExpertKnowledge.apply_to">
 <a class="viewcode-back" href="../../../api/generated/structure_learning/pgmpy.causal_discovery.ExpertKnowledge.html#pgmpy.causal_discovery.ExpertKnowledge.apply_to">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">apply_to</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">graph</span><span class="p">:</span> <span class="n">PDAG</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PDAG</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">apply_to</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">graph</span><span class="p">:</span> <span class="n">PDAG</span> <span class="o">|</span> <span class="n">PAG</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PDAG</span> <span class="o">|</span> <span class="n">PAG</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Orient the edges of ``graph`` according to the fitted expert knowledge.</span>
 
 <span class="sd">        Uses the fitted ``forbidden_edges_`` and ``required_edges_`` attributes (set by</span>
-<span class="sd">        :meth:`fit`) to orient still-undirected edges of ``graph`` in place.</span>
-<span class="sd">        Required edges ``(u, v)`` are oriented ``u -&gt; v``; forbidden edges ``(u, v)`` are</span>
-<span class="sd">        oriented away from the forbidden direction (``v -&gt; u``). Edges that already</span>
-<span class="sd">        conflict with the learned structure are left unchanged and a warning is reported.</span>
+<span class="sd">        :meth:`fit`) to orient the undirected edges of a PDAG, or the circle endpoints of a PAG,</span>
+<span class="sd">        in place. Required edges ``(u, v)`` are oriented ``u -&gt; v``; forbidden edges ``(u, v)`` are</span>
+<span class="sd">        oriented away from the forbidden direction: ``v -&gt; u`` in a PDAG, and an arrowhead at ``u``</span>
+<span class="sd">        in a PAG. Edges that already conflict with the learned structure are left unchanged and a</span>
+<span class="sd">        warning is reported.</span>
 
 <span class="sd">        This method does not mutate the expert knowledge object; temporal constraints are</span>
 <span class="sd">        already resolved into ``forbidden_edges_`` by :meth:`fit`.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
-<span class="sd">        graph : pgmpy.base.PDAG</span>
-<span class="sd">            A partial DAG with directed and undirected edges. Modified in place.</span>
+<span class="sd">        graph : pgmpy.base.PDAG or pgmpy.base.PAG</span>
+<span class="sd">            A partial DAG with directed and undirected edges, or a PAG. Modified in place.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
-<span class="sd">        graph : pgmpy.base.PDAG</span>
+<span class="sd">        graph : pgmpy.base.PDAG or pgmpy.base.PAG</span>
 <span class="sd">            The same graph instance, after edge orientation.</span>
 
 <span class="sd">        Warns</span>
 <span class="sd">        -----</span>
 <span class="sd">        UserWarning</span>
-<span class="sd">            If a forbidden directed edge is already present, or a required edge</span>
-<span class="sd">            is absent or oppositely oriented. The conflicting constraint is not</span>
-<span class="sd">            enforced; the graph is not modified for that constraint.</span>
+<span class="sd">            If a forbidden directed edge is already present, a required edge is</span>
+<span class="sd">            absent or oppositely oriented, or enforcing a constraint would create</span>
+<span class="sd">            a directed cycle. The conflicting constraint is not enforced; the</span>
+<span class="sd">            graph is not modified for that constraint.</span>
 
 <span class="sd">        References</span>
 <span class="sd">        ----------</span>
 <span class="sd">        - :footcite:t:`ankan_textor_2023`</span>
 <span class="sd">        """</span>
+        <span class="c1"># Step 1: Put an arrowhead at u on each forbidden edge (u, v) that is not oriented at u yet.</span>
         <span class="k">for</span> <span class="n">u</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">forbidden_edges_</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">graph</span><span class="o">.</span><span class="n">has_edge</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="n">v</span><span class="p">,</span> <span class="s2">"--"</span><span class="p">):</span>
-                <span class="n">graph</span><span class="o">.</span><span class="n">orient_undirected_edge</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="n">u</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-            <span class="k">elif</span> <span class="n">graph</span><span class="o">.</span><span class="n">has_edge</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="n">v</span><span class="p">,</span> <span class="s2">"-&gt;"</span><span class="p">):</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">graph</span><span class="p">,</span> <span class="n">PAG</span><span class="p">):</span>
+                <span class="n">is_unoriented</span> <span class="o">=</span> <span class="n">graph</span><span class="o">.</span><span class="n">has_edge</span><span class="p">(</span><span class="n">u</span><span class="o">=</span><span class="n">u</span><span class="p">,</span> <span class="n">v</span><span class="o">=</span><span class="n">v</span><span class="p">)</span> <span class="ow">and</span> <span class="n">graph</span><span class="o">.</span><span class="n">get_marker</span><span class="p">(</span><span class="n">u</span><span class="o">=</span><span class="n">v</span><span class="p">,</span> <span class="n">v</span><span class="o">=</span><span class="n">u</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"o"</span>
+                <span class="n">is_present</span> <span class="o">=</span> <span class="n">graph</span><span class="o">.</span><span class="n">has_edge</span><span class="p">(</span><span class="n">u</span><span class="o">=</span><span class="n">u</span><span class="p">,</span> <span class="n">v</span><span class="o">=</span><span class="n">v</span><span class="p">)</span> <span class="ow">and</span> <span class="n">graph</span><span class="o">.</span><span class="n">get_marker</span><span class="p">(</span><span class="n">u</span><span class="o">=</span><span class="n">v</span><span class="p">,</span> <span class="n">v</span><span class="o">=</span><span class="n">u</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"-"</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">is_unoriented</span> <span class="o">=</span> <span class="n">graph</span><span class="o">.</span><span class="n">has_edge</span><span class="p">(</span><span class="n">u</span><span class="o">=</span><span class="n">u</span><span class="p">,</span> <span class="n">v</span><span class="o">=</span><span class="n">v</span><span class="p">,</span> <span class="n">edge_type</span><span class="o">=</span><span class="s2">"--"</span><span class="p">)</span>
+                <span class="n">is_present</span> <span class="o">=</span> <span class="n">graph</span><span class="o">.</span><span class="n">has_edge</span><span class="p">(</span><span class="n">u</span><span class="o">=</span><span class="n">u</span><span class="p">,</span> <span class="n">v</span><span class="o">=</span><span class="n">v</span><span class="p">,</span> <span class="n">edge_type</span><span class="o">=</span><span class="s2">"-&gt;"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">is_unoriented</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">graph</span><span class="o">.</span><span class="n">get_marker</span><span class="p">(</span><span class="n">u</span><span class="o">=</span><span class="n">u</span><span class="p">,</span> <span class="n">v</span><span class="o">=</span><span class="n">v</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"-"</span> <span class="ow">and</span> <span class="n">graph</span><span class="o">.</span><span class="n">has_path</span><span class="p">(</span><span class="n">source</span><span class="o">=</span><span class="n">u</span><span class="p">,</span> <span class="n">target</span><span class="o">=</span><span class="n">v</span><span class="p">,</span> <span class="n">edge_types</span><span class="o">=</span><span class="s2">"-&gt;"</span><span class="p">):</span>
+                    <span class="n">_warn_external</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"Forbidden edge </span><span class="si">{</span><span class="n">u</span><span class="si">}</span><span class="s2">-&gt;</span><span class="si">{</span><span class="n">v</span><span class="si">}</span><span class="s2"> cannot be oriented away without creating a directed cycle. "</span>
+                        <span class="s2">"The forbidden-edge constraint is not enforced; the edge is left unchanged."</span><span class="p">,</span>
+                        <span class="ne">UserWarning</span><span class="p">,</span>
+                    <span class="p">)</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">graph</span><span class="o">.</span><span class="n">set_marker</span><span class="p">(</span><span class="n">u</span><span class="o">=</span><span class="n">v</span><span class="p">,</span> <span class="n">v</span><span class="o">=</span><span class="n">u</span><span class="p">,</span> <span class="n">marker</span><span class="o">=</span><span class="s2">"&gt;"</span><span class="p">)</span>
+            <span class="k">elif</span> <span class="n">is_present</span><span class="p">:</span>
                 <span class="n">_warn_external</span><span class="p">(</span>
                     <span class="sa">f</span><span class="s2">"Forbidden edge </span><span class="si">{</span><span class="n">u</span><span class="si">}</span><span class="s2">-&gt;</span><span class="si">{</span><span class="n">v</span><span class="si">}</span><span class="s2"> is present in the learned structure. "</span>
                     <span class="s2">"The forbidden-edge constraint is not enforced; the edge is left unchanged."</span><span class="p">,</span>
                     <span class="ne">UserWarning</span><span class="p">,</span>
                 <span class="p">)</span>
 
+        <span class="c1"># Step 2: Orient each required edge (u, v) as u -&gt; v, unless the graph already rules it out.</span>
         <span class="k">for</span> <span class="n">u</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">required_edges_</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">graph</span><span class="o">.</span><span class="n">has_edge</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="n">v</span><span class="p">,</span> <span class="s2">"--"</span><span class="p">):</span>
-                <span class="n">graph</span><span class="o">.</span><span class="n">orient_undirected_edge</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="n">v</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-            <span class="k">elif</span> <span class="n">graph</span><span class="o">.</span><span class="n">has_edge</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="n">v</span><span class="p">,</span> <span class="s2">"-&gt;"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">graph</span><span class="p">,</span> <span class="n">PAG</span><span class="p">):</span>
+                <span class="n">is_orientable</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="n">graph</span><span class="o">.</span><span class="n">has_edge</span><span class="p">(</span><span class="n">u</span><span class="o">=</span><span class="n">u</span><span class="p">,</span> <span class="n">v</span><span class="o">=</span><span class="n">v</span><span class="p">)</span> <span class="ow">and</span> <span class="n">graph</span><span class="o">.</span><span class="n">get_marker</span><span class="p">(</span><span class="n">u</span><span class="o">=</span><span class="n">v</span><span class="p">,</span> <span class="n">v</span><span class="o">=</span><span class="n">u</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"&gt;"</span> <span class="ow">and</span> <span class="n">graph</span><span class="o">.</span><span class="n">get_marker</span><span class="p">(</span><span class="n">u</span><span class="o">=</span><span class="n">u</span><span class="p">,</span> <span class="n">v</span><span class="o">=</span><span class="n">v</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"-"</span>
+                <span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">is_orientable</span> <span class="o">=</span> <span class="n">graph</span><span class="o">.</span><span class="n">has_edge</span><span class="p">(</span><span class="n">u</span><span class="o">=</span><span class="n">u</span><span class="p">,</span> <span class="n">v</span><span class="o">=</span><span class="n">v</span><span class="p">,</span> <span class="n">edge_type</span><span class="o">=</span><span class="s2">"--"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">graph</span><span class="o">.</span><span class="n">has_edge</span><span class="p">(</span><span class="n">u</span><span class="o">=</span><span class="n">u</span><span class="p">,</span> <span class="n">v</span><span class="o">=</span><span class="n">v</span><span class="p">,</span> <span class="n">edge_type</span><span class="o">=</span><span class="s2">"-&gt;"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">is_orientable</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">graph</span><span class="o">.</span><span class="n">has_path</span><span class="p">(</span><span class="n">source</span><span class="o">=</span><span class="n">v</span><span class="p">,</span> <span class="n">target</span><span class="o">=</span><span class="n">u</span><span class="p">,</span> <span class="n">edge_types</span><span class="o">=</span><span class="s2">"-&gt;"</span><span class="p">):</span>
+                    <span class="n">_warn_external</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"Required edge </span><span class="si">{</span><span class="n">u</span><span class="si">}</span><span class="s2">-&gt;</span><span class="si">{</span><span class="n">v</span><span class="si">}</span><span class="s2"> would create a directed cycle in the learned structure. "</span>
+                        <span class="s2">"The required-edge constraint is not enforced; the edge is left unchanged."</span><span class="p">,</span>
+                        <span class="ne">UserWarning</span><span class="p">,</span>
+                    <span class="p">)</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">graph</span><span class="o">.</span><span class="n">set_marker</span><span class="p">(</span><span class="n">u</span><span class="o">=</span><span class="n">v</span><span class="p">,</span> <span class="n">v</span><span class="o">=</span><span class="n">u</span><span class="p">,</span> <span class="n">marker</span><span class="o">=</span><span class="s2">"-"</span><span class="p">)</span>
+                    <span class="n">graph</span><span class="o">.</span><span class="n">set_marker</span><span class="p">(</span><span class="n">u</span><span class="o">=</span><span class="n">u</span><span class="p">,</span> <span class="n">v</span><span class="o">=</span><span class="n">v</span><span class="p">,</span> <span class="n">marker</span><span class="o">=</span><span class="s2">"&gt;"</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
                 <span class="n">_warn_external</span><span class="p">(</span>
                     <span class="sa">f</span><span class="s2">"Required edge </span><span class="si">{</span><span class="n">u</span><span class="si">}</span><span class="s2">-&gt;</span><span class="si">{</span><span class="n">v</span><span class="si">}</span><span class="s2"> is absent or oppositely oriented in the learned structure. "</span>
                     <span class="s2">"The required-edge constraint is not enforced; "</span>
